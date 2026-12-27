@@ -36,11 +36,13 @@ class Repository(private val context: Context, private val dao: AppDao, private 
     // region readings
 
     val readings: Flow<Map<String, Reading>> = combine(dao.readings(), settings.state) { rows, state ->
-        if (state.mode == Mode.DEMO) DemoSource.readings(System.currentTimeMillis()) else decode(rows)
+        if (state.mode == Mode.DEMO) demo() else decode(rows)
     }
 
     suspend fun currentReadings(): Map<String, Reading> =
-        if (settings.now.mode == Mode.DEMO) DemoSource.readings(System.currentTimeMillis()) else decode(dao.readingList())
+        if (settings.now.mode == Mode.DEMO) demo() else decode(dao.readingList())
+
+    private fun demo() = DemoSource.readings(System.currentTimeMillis()).filterKeys { settings.now.cycle || Metrics[it]?.source != Source.CYCLE }
 
     private fun decode(rows: List<ReadingRow>) = rows.mapNotNull { row ->
         runCatching { row.metricId to lenient.decodeFromString(Reading.serializer(), row.json) }.getOrNull()
@@ -48,7 +50,9 @@ class Repository(private val context: Context, private val dao: AppDao, private 
 
     /** Background rounds fetch only what installed widgets show. The open app also fetches its dashboard. */
     suspend fun sync(manual: Boolean, includeApp: Boolean, extra: Set<Source> = emptySet()): SyncResult {
-        val wanted = widgetSources() + extra + if (includeApp) cardSources() else emptySet()
+        // The app also needs the account's units and heart zones, which rarely change.
+        val asked = widgetSources() + extra + if (includeApp) cardSources() + setOf(Source.PROFILE, Source.HEART_ZONES) else emptySet()
+        val wanted = if (settings.now.cycle) asked else asked - Source.CYCLE
         val result = engine.sync(wanted, manual)
         context.app.widgets.updateAll()
         // Last, because it cancels the periodic worker this may be running in.
@@ -66,6 +70,21 @@ class Repository(private val context: Context, private val dao: AppDao, private 
     }.sources()
 
     private fun Iterable<String>.sources(): Set<Source> = mapNotNull { Metrics[it]?.source }.toSet()
+
+    suspend fun workout(id: Long): SyncError? = engine.workout(id)
+    suspend fun workoutFile(id: Long): ByteArray? = engine.file(id)
+
+    suspend fun showCycle(on: Boolean) {
+        settings.update { it.copy(cycle = on) }
+        val cards = cardsNow()
+        if (on) {
+            if (cards.none { it.metricId == "cycle.day" }) saveCards(cards + Card("cycle.day", CardSize.SMALL, "cycle.day", null))
+        } else {
+            engine.forget(Source.CYCLE)
+            if (cards.any { Metrics[it.metricId]?.source == Source.CYCLE }) saveCards(cards.filter { Metrics[it.metricId]?.source != Source.CYCLE })
+            context.app.widgets.updateAll()
+        }
+    }
 
     suspend fun connect(apiKey: String, expiry: LocalDate?) {
         engine.connect(apiKey, UUID.randomUUID().toString(), expiry?.toEpochDay())
@@ -87,7 +106,7 @@ class Repository(private val context: Context, private val dao: AppDao, private 
         dao.clearDesigns()
         dao.clearDrafts()
         dao.deleteInstances(dao.instanceList().map { it.widgetId })
-        settings.update { it.copy(onboarded = false, language = null, theme = AppTheme.SYSTEM, palette = "graphite") }
+        settings.update { it.copy(onboarded = false, language = null, theme = AppTheme.SYSTEM, palette = "graphite", units = Units.GARMIN, cycle = false) }
         // Widgets still on the home screen start over with their first design.
         WidgetProvider.installed(context).forEach { (id, template) -> installDefault(id, template) }
         context.app.widgets.updateAll()
@@ -142,6 +161,9 @@ class Repository(private val context: Context, private val dao: AppDao, private 
 
     fun installedIds(): List<Int> = WidgetProvider.installed(context).keys.toList()
 
+    /** Widgets on the home screen with what they show, in the order they were added. */
+    suspend fun installedDesigns(): List<Pair<Int, WidgetDesign>> = installedIds().sorted().mapNotNull { id -> instance(id)?.let { id to it } }
+
     suspend fun instance(widgetId: Int): WidgetDesign? = dao.instance(widgetId)?.let { design(it.json) }
 
     suspend fun install(widgetId: Int, design: WidgetDesign) {
@@ -190,6 +212,17 @@ class Repository(private val context: Context, private val dao: AppDao, private 
         if (cards.isEmpty()) listOf(CardRow(EMPTY, 0, CardSize.SMALL.name, null, null))
         else cards.mapIndexed { i, c -> CardRow(c.id, i, c.size.name, c.metricId, c.design?.let(DesignCodec::encode)) },
     )
+
+    /** New cards join the end of a page the user arranged. Removing them is final, because this runs once. */
+    suspend fun offerNewCards() {
+        if (settings.now.cardsVersion >= Cards.VERSION) return
+        val rows = dao.cardList()
+        if (rows.isNotEmpty() && rows.none { it.id == EMPTY }) {
+            val cards = toCards(rows)
+            saveCards(cards + Cards.defaults.filter { (id, _) -> id in Cards.added && cards.none { it.metricId == id } }.map { (id, size) -> Card(id, size, id, null) })
+        }
+        settings.update { it.copy(cardsVersion = Cards.VERSION) }
+    }
 
     suspend fun resetCards() = dao.clearCards()
     // endregion

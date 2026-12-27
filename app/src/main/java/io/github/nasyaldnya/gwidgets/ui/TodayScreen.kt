@@ -80,6 +80,16 @@ import io.github.nasyaldnya.gwidgets.metrics.Shown
 import io.github.nasyaldnya.gwidgets.metrics.show
 import io.github.nasyaldnya.gwidgets.render.Glyph
 import io.github.nasyaldnya.gwidgets.render.Renderer
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.style.TextDecoration
+import io.github.nasyaldnya.gwidgets.metrics.Shape
+import io.github.nasyaldnya.gwidgets.metrics.Source
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -115,6 +125,12 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
     }
     BackHandler(arranging) { arranging = false }
 
+    val live = LocalLive.current
+    val context = LocalContext.current
+    val formatter = remember(context) { Formatter(context) }
+    val now = today(live.now)
+    // While arranging everything is listed, so a hidden card can still be moved or removed.
+    val visible = if (arranging) cards else cards.filter { c -> c.metricId !in Cards.optional || show(c.metricId, live.readings[c.metricId], live.now, now, formatter) is Shown.Value }
     PullToRefreshBox(syncing, onRefresh = { model.sync(manual = true) }, Modifier.fillMaxSize()) {
         val insets = WindowInsets.safeDrawing.asPaddingValues()
         LazyVerticalGrid(
@@ -165,8 +181,8 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(HEADER, span = { GridItemSpan(maxLineSpan) }) { Header(state, arranging, nav, onArrange = { arranging = !arranging }) }
-            itemsIndexed(cards, key = { _, c -> c.id }, span = { _, c -> GridItemSpan(if (c.size.full) 2 else 1) }) { index, card ->
+            item(HEADER, span = { GridItemSpan(maxLineSpan) }) { Header(state, model, arranging, nav, onArrange = { arranging = !arranging }) }
+            itemsIndexed(visible, key = { _, c -> c.id }, span = { _, c -> GridItemSpan(if (c.size.full) 2 else 1) }) { index, card ->
                 val lifted = card.id == dragged
                 CardView(
                     card,
@@ -211,7 +227,7 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
 
     if (adding) {
         ModalBottomSheet(onDismissRequest = { adding = false }, containerColor = LocalInk.current.screen) {
-            AddCards(cards, model) { card ->
+            AddCards(cards, model, state.cycle) { card ->
                 commit(cards + card)
                 adding = false
             }
@@ -228,7 +244,7 @@ private fun openCard(card: Card, nav: Navigator) {
 }
 
 @Composable
-private fun Header(state: SettingsState, arranging: Boolean, nav: Navigator, onArrange: () -> Unit) {
+private fun Header(state: SettingsState, model: AppModel, arranging: Boolean, nav: Navigator, onArrange: () -> Unit) {
     val ink = LocalInk.current
     val live = LocalLive.current
     val context = LocalContext.current
@@ -255,6 +271,70 @@ private fun Header(state: SettingsState, arranging: Boolean, nav: Navigator, onA
         }
         Text(headline, style = MaterialTheme.typography.headlineMedium)
         StatusLine(state, f, nav)
+        val note by model.note.collectAsStateWithLifecycle()
+        LaunchedEffect(note) {
+            if (note != null) {
+                delay(10_000)
+                model.note.value = null
+            }
+        }
+        AnimatedVisibility(note != null) {
+            // Kept while it fades out, so the words do not vanish before their panel.
+            var last by remember { mutableStateOf(note) }
+            note?.let { last = it }
+            last?.let {
+                Text(
+                    noteText(it, state, f),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ink.raised).semantics { liveRegion = LiveRegionMode.Polite }.padding(16.dp, 12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
+private fun watchSync(live: Live) = live.readings.values.mapNotNull { it.syncedAt }.maxOrNull()
+
+private fun moment(millis: Long, f: Formatter, today: LocalDate): String {
+    val at = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    val time = f.clock(at.toLocalDateTime())
+    return if (at.toLocalDate() == today) time else "${f.day(at.toLocalDate().toString(), today)} $time"
+}
+
+@Composable
+private fun noteText(note: SyncNote, state: SettingsState, f: Formatter): String {
+    val live = LocalLive.current
+    val today = today(live.now)
+    return when (note.kind) {
+        SyncNote.Kind.FRESH -> stringResource(R.string.note_fresh)
+        SyncNote.Kind.SAME -> watchSync(live)?.let { stringResource(R.string.note_same, moment(it, f, today)) } ?: stringResource(R.string.note_same_unknown)
+        SyncNote.Kind.SOON -> stringResource(R.string.note_soon, note.seconds)
+        SyncNote.Kind.ERROR -> when (note.error) {
+            SyncError.LIMITED -> stringResource(R.string.note_limited, moment(state.blockedUntil, f, today))
+            SyncError.OFFLINE -> stringResource(R.string.err_offline)
+            SyncError.KEY_REJECTED -> stringResource(R.string.err_rejected)
+            else -> stringResource(R.string.err_server)
+        }
+    }
+}
+
+/** Numbers pass through three places, and only the first one is under the user's control. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HowUpdatesWork(state: SettingsState, synced: Long?, f: Formatter, today: LocalDate, onClose: () -> Unit) {
+    val ink = LocalInk.current
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = ink.screen) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp, 0.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(R.string.how_title), style = MaterialTheme.typography.headlineSmall)
+            for (step in listOf(R.string.how_1, R.string.how_2, R.string.how_3)) Text(stringResource(step), style = MaterialTheme.typography.bodyLarge)
+            Panel {
+                FactRow(stringResource(R.string.how_watch), synced?.let { moment(it, f, today) } ?: stringResource(R.string.st_never))
+                FactRow(stringResource(R.string.how_app), if (state.lastSuccess > 0) moment(state.lastSuccess, f, today) else stringResource(R.string.st_never))
+            }
+            val garmin = remember { context.packageManager.getLaunchIntentForPackage("com.garmin.android.apps.connectmobile") }
+            if (garmin != null) PrimaryButton(stringResource(R.string.how_open), Modifier.fillMaxWidth(), Glyph.OPEN) { onClose(); context.startActivity(garmin) }
+        }
     }
 }
 
@@ -266,23 +346,28 @@ private fun StatusLine(state: SettingsState, f: Formatter, nav: Navigator) {
     val today = Instant.ofEpochMilli(live.now).atZone(zone).toLocalDate()
     val expired = state.mode == Mode.GARMIN && state.keyExpiryDay?.let { it < today.toEpochDay() } == true
     val soon = state.mode == Mode.GARMIN && state.keyExpiryDay?.let { it - today.toEpochDay() in 0..7 } == true
-    val synced = live.readings.values.mapNotNull { it.syncedAt }.maxOrNull()
+    val synced = watchSync(live)
     val text = when {
         state.mode == Mode.DEMO -> stringResource(R.string.sync_demo)
         state.mode == Mode.OFF -> stringResource(R.string.sync_off)
         state.error == SyncError.KEY_REJECTED -> stringResource(if (expired) R.string.key_expired else R.string.err_rejected)
         state.error == SyncError.OFFLINE -> stringResource(R.string.err_offline)
-        state.error == SyncError.LIMITED -> stringResource(R.string.err_limited)
+        state.error == SyncError.LIMITED -> stringResource(R.string.note_limited, moment(state.blockedUntil, f, today))
         state.error == SyncError.SERVER -> stringResource(R.string.err_server)
         soon -> stringResource(R.string.reminder_title)
         synced == null -> stringResource(R.string.sync_waiting)
-        else -> {
-            val at = Instant.ofEpochMilli(synced).atZone(zone)
-            val time = f.clock(at.toLocalDateTime())
-            stringResource(R.string.sync_watch, if (at.toLocalDate() == today) time else "${f.day(at.toLocalDate().toString(), today)} $time")
-        }
+        else -> stringResource(R.string.sync_watch, moment(synced, f, today))
     }
     Text(text, color = ink.muted, style = MaterialTheme.typography.bodyMedium)
+    if (state.mode == Mode.GARMIN) {
+        var explaining by remember { mutableStateOf(false) }
+        if (state.lastSuccess > 0) Text(stringResource(R.string.sync_app, moment(state.lastSuccess, f, today)), color = ink.muted, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(R.string.sync_how), Modifier.clip(RoundedCornerShape(12.dp)).clickable { explaining = true }.heightIn(min = 40.dp).wrapContentHeight(),
+            style = MaterialTheme.typography.labelLarge, textDecoration = TextDecoration.Underline,
+        )
+        if (explaining) HowUpdatesWork(state, synced, f, today) { explaining = false }
+    }
     val action = when {
         state.mode != Mode.GARMIN -> R.string.connect
         state.error == SyncError.KEY_REJECTED || soon -> R.string.new_key
@@ -339,14 +424,19 @@ private fun CornerButton(glyph: Glyph, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AddCards(cards: List<Card>, model: AppModel, onAdd: (Card) -> Unit) {
+private fun AddCards(cards: List<Card>, model: AppModel, cycle: Boolean, onAdd: (Card) -> Unit) {
     val designs by model.designs.collectAsStateWithLifecycle()
-    val left = Cards.offered.filter { metric -> cards.none { it.metricId == metric.id } }
+    val left = Cards.offered.filter { metric -> (cycle || metric.source != Source.CYCLE) && cards.none { it.metricId == metric.id } }
+    val live = LocalLive.current
+    val context = LocalContext.current
+    val f = remember(context) { Formatter(context) }
     val ink = LocalInk.current
     LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item { Text(stringResource(R.string.add_card), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp)) }
         if (left.isEmpty()) item { Text(stringResource(R.string.all_added), color = ink.muted) }
-        items(left, key = { it.id }) { metric ->
+        for ((family, group) in left.groupBy { it.family }.toSortedMap()) {
+        item(key = family) { Text(stringResource(family.title), style = MaterialTheme.typography.titleSmall, color = ink.muted, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
+        items(group, key = { it.id }) { metric ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
                     onAdd(Card(metric.id, Cards.defaults.firstOrNull { it.first == metric.id }?.second ?: CardSize.SMALL, metric.id, null))
@@ -355,8 +445,10 @@ private fun AddCards(cards: List<Card>, model: AppModel, onAdd: (Card) -> Unit) 
             ) {
                 GlyphIcon(Renderer.glyph(metric), tint = ink.family(metric.family.role))
                 Text(stringResource(metric.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                live.readings[metric.id]?.value?.takeIf { metric.shape != Shape.WORKOUT }?.let { Text(f.plain(it, metric.unit), style = MaterialTheme.typography.bodyMedium, color = ink.muted) }
                 GlyphIcon(Glyph.ADD, size = 20.dp, tint = ink.muted)
             }
+        }
         }
         if (designs.isNotEmpty()) item { Text(stringResource(R.string.my_designs), style = MaterialTheme.typography.titleSmall, color = ink.muted, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) }
         items(designs, key = { it.id }) { saved ->

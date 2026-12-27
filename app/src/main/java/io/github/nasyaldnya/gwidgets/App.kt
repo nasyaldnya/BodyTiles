@@ -37,6 +37,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         scope.launch {
+            repository.offerNewCards()
             repository.refreshSchedule()
             widgets.refreshPreviews()
         }

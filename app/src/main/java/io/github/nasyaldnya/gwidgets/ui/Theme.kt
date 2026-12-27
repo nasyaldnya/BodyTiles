@@ -22,10 +22,12 @@ import androidx.core.graphics.ColorUtils
 import io.github.nasyaldnya.gwidgets.R
 import io.github.nasyaldnya.gwidgets.design.Palette
 import io.github.nasyaldnya.gwidgets.design.Palettes
+import io.github.nasyaldnya.gwidgets.metrics.Level
 
 /** Screen colours derived from the chosen material, shared with the cards drawn by the renderer. */
 data class Ink(val dark: Boolean, val screen: Color, val card: Color, val raised: Color, val foreground: Color, val muted: Color, val accent: Color, val onAccent: Color, val danger: Color) {
     fun family(role: String) = parse((if (dark) Palettes.familyDark else Palettes.familyLight).getValue(role))
+    fun level(level: Level) = parse(Palettes.level(level.role, dark))
 }
 
 val LocalInk = staticCompositionLocalOf<Ink> { error("No theme") }

@@ -68,6 +68,7 @@ import io.github.nasyaldnya.gwidgets.data.AppTheme
 import io.github.nasyaldnya.gwidgets.data.Mode
 import io.github.nasyaldnya.gwidgets.data.SettingsState
 import io.github.nasyaldnya.gwidgets.data.SyncError
+import io.github.nasyaldnya.gwidgets.data.Units
 import io.github.nasyaldnya.gwidgets.design.Templates
 import io.github.nasyaldnya.gwidgets.metrics.Formatter
 import io.github.nasyaldnya.gwidgets.render.Glyph
@@ -246,6 +247,17 @@ fun SettingsScreen(model: AppModel, state: SettingsState, nav: Navigator, onLang
                     onLanguage()
                 }
             }
+            Section(stringResource(R.string.set_units)) {
+                Choices(listOf(Units.GARMIN to stringResource(R.string.un_garmin), Units.METRIC to stringResource(R.string.un_metric), Units.IMPERIAL to stringResource(R.string.un_imperial)), state.units) { units ->
+                    model.settings.update { it.copy(units = units) }
+                    model.redrawWidgets()
+                }
+            }
+        }
+        Panel {
+            Text(stringResource(R.string.set_cycle), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.set_cycle_text), style = MaterialTheme.typography.bodyMedium, color = ink.muted)
+            ToggleRow(stringResource(R.string.set_cycle_show), state.cycle) { model.showCycle(it) }
         }
         // Phones offer lock screen widgets from Android 16.
         if (Build.VERSION.SDK_INT >= 36) Panel {

@@ -9,6 +9,8 @@ import io.github.nasyaldnya.gwidgets.data.GarminException
 import io.github.nasyaldnya.gwidgets.data.Mode
 import io.github.nasyaldnya.gwidgets.data.SavedDesign
 import io.github.nasyaldnya.gwidgets.data.SyncError
+import io.github.nasyaldnya.gwidgets.data.SyncResult
+import io.github.nasyaldnya.gwidgets.data.SyncRules
 import io.github.nasyaldnya.gwidgets.design.CardSize
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
 import io.github.nasyaldnya.gwidgets.metrics.Source
@@ -25,6 +27,21 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
+
+/** What a pull to refresh achieved. Silence would look like a broken gesture. */
+data class SyncNote(val kind: Kind, val error: SyncError? = null, val seconds: Int = 0, val at: Long = System.currentTimeMillis()) {
+    enum class Kind { FRESH, SAME, SOON, ERROR }
+
+    companion object {
+        /** [wait] is how long the previous full request still blocked this one, in milliseconds. */
+        fun of(error: SyncError?, changed: Boolean, wait: Long) = when {
+            error != null -> SyncNote(Kind.ERROR, error)
+            changed -> SyncNote(Kind.FRESH)
+            wait in 1..SyncRules.MANUAL_GAP -> SyncNote(Kind.SOON, seconds = ((wait + 999) / 1000).toInt())
+            else -> SyncNote(Kind.SAME)
+        }
+    }
+}
 
 /** State shared by every screen. */
 class AppModel(application: Application) : AndroidViewModel(application) {
@@ -44,6 +61,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     val syncing = MutableStateFlow(false)
 
     fun sync(manual: Boolean, extra: Set<Source> = emptySet()) {
+        // Without an account the status line already says so.
         if (settings.now.mode != Mode.GARMIN) return
         // A request made during a round (a new key, a new card) runs right after it.
         waiting = ((waiting?.first ?: false) || manual) to (waiting?.second.orEmpty() + extra)
@@ -54,11 +72,22 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 while (true) {
                     val (force, sources) = waiting ?: break
                     waiting = null
-                    repository.sync(force, includeApp = true, sources)
+                    if (!force) { repository.sync(false, includeApp = true, sources); continue }
+                    note.value = null
+                    val left = SyncRules.MANUAL_GAP - (System.currentTimeMillis() - settings.now.lastForced)
+                    val before = measurements()
+                    val result = repository.sync(true, includeApp = true, sources)
+                    val error = (result as? SyncResult.Failed)?.error ?: settings.now.error.takeIf { it == SyncError.KEY_REJECTED }
+                    note.value = SyncNote.of(error, measurements() != before, left)
                 }
             } finally { syncing.value = false }
         }
     }
+
+    val note = MutableStateFlow<SyncNote?>(null)
+
+    /** Readings without the times they were fetched, so that only real changes count as new. */
+    private suspend fun measurements() = repository.currentReadings().mapValues { it.value.copy(syncedAt = null, fetchedAt = 0) }
 
     /** Main thread only. */
     private var waiting: Pair<Boolean, Set<Source>>? = null
@@ -110,6 +139,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             is GarminException.Offline -> SyncError.OFFLINE
             is GarminException.Server -> SyncError.SERVER
         }
+    }
+
+    suspend fun workout(id: Long): SyncError? = repository.workout(id)
+
+    fun showCycle(on: Boolean) = viewModelScope.launch {
+        app.scope.async { repository.showCycle(on) }.await()
+        if (on) sync(manual = false)
     }
 
     fun useDemo() = settings.update { it.copy(onboarded = true, mode = Mode.DEMO) }

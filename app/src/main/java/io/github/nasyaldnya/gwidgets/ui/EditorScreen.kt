@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import io.github.nasyaldnya.gwidgets.app
 import io.github.nasyaldnya.gwidgets.R
 import io.github.nasyaldnya.gwidgets.data.EditTarget
 import io.github.nasyaldnya.gwidgets.design.Align
@@ -254,6 +255,9 @@ private fun Stage(state: EditorState, aspect: Float, modifier: Modifier, onChang
     }
 }
 
+@Composable
+private fun offeredMetrics() = Metrics.offered(LocalContext.current.app.settings.now.cycle)
+
 private fun Rendered.box(e: Element) = android.graphics.RectF(
     content.left + e.x * pitchX, content.top + e.y * pitchY,
     (content.left + (e.x + e.w) * pitchX).coerceAtMost(content.right), (content.top + (e.y + e.h) * pitchY).coerceAtMost(content.bottom),
@@ -276,7 +280,7 @@ private fun ElementPanel(e: Element, state: EditorState, onChange: (EditorState)
         LongField(stringResource(R.string.ed_text), e.text.orEmpty()) { text -> edit { it.copy(text = text) } }
     } else {
         Section(stringResource(R.string.ed_reading)) {
-            Choices(Metrics.all.map { it.id to stringResource(it.name) }, e.metric.orEmpty(), glyph = { Metrics[it]?.let { m -> Renderer.glyph(m) } }) { id -> onChange(state.setMetric(e.id, Metrics[id]!!)) }
+            MetricChoices(offeredMetrics(), e.metric) { onChange(state.setMetric(e.id, it)) }
         }
         if (metric != null) Section(stringResource(R.string.ed_shape)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -377,7 +381,7 @@ private fun StylePanel(state: EditorState, onReplace: (() -> Unit)?, onChange: (
     Section(stringResource(R.string.ed_backdrop)) {
         Choices(listOf(null to stringResource(R.string.bd_none), BackdropType.TIDE to stringResource(R.string.bd_tide), BackdropType.CONTOUR to stringResource(R.string.bd_contour)), design.backdrop?.type) { onChange(state.setBackdrop(it)) }
         design.backdrop?.let { b ->
-            Choices(Metrics.all.filter(b.type::accepts).map { it.id to stringResource(it.name) }, b.metric, glyph = { Metrics[it]?.let { m -> Renderer.glyph(m) } }) { id -> onChange(state.change(design.copy(backdrop = b.copy(metric = id)))) }
+            MetricChoices(offeredMetrics().filter(b.type::accepts), b.metric) { onChange(state.change(design.copy(backdrop = b.copy(metric = it.id)))) }
         }
     }
     Section(stringResource(R.string.ed_mode)) {

@@ -48,7 +48,7 @@ data class EditorState(
     /** Places a new element in the first free space, shrinking it as needed. Null means the card is full. */
     fun add(type: ElementType, text: String): EditorState? {
         val used = design.metricIds
-        val metric = if (type == ElementType.TEXT) null else Metrics.all.filter(type::accepts).let { all -> all.firstOrNull { it.id !in used } ?: all.first() }
+        val metric = if (type == ElementType.TEXT) null else Metrics.offered(cycle = false).filter(type::accepts).let { all -> all.firstOrNull { it.id !in used } ?: all.first() }
         val id = generateSequence(1) { it + 1 }.map { "e$it" }.first { id -> design.elements.none { it.id == id } }
         val (columns, rows) = design.grid
         var w = if (type in WIDE) columns else (columns / 2).coerceAtLeast(1)

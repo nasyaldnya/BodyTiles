@@ -62,8 +62,11 @@ interface AppDao {
     @Query("DELETE FROM readings WHERE metricId IN (:ids)") suspend fun deleteReadings(ids: List<String>)
     @Query("DELETE FROM readings") suspend fun clearReadings()
 
+    @Query("DELETE FROM readings WHERE metricId LIKE 'detail.%' AND metricId NOT IN (:keep)") suspend fun pruneDetails(keep: List<String>)
+
     @Query("SELECT * FROM sources") suspend fun sources(): List<SourceRow>
     @Upsert suspend fun saveSource(row: SourceRow)
+    @Query("DELETE FROM sources WHERE source = :source") suspend fun deleteSource(source: String)
     @Query("DELETE FROM sources") suspend fun clearSources()
 
     @Query("SELECT * FROM cards ORDER BY position") fun cards(): Flow<List<CardRow>>

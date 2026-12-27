@@ -31,6 +31,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.height
+import io.github.nasyaldnya.gwidgets.metrics.MetricDefinition
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -233,3 +235,23 @@ fun gridColumns(): Int = with(LocalDensity.current) { if (LocalWindowInfo.curren
 /** Keeps reading screens at a comfortable width on wide displays. */
 @Composable
 fun Readable(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 640.dp)) { content() } }
+
+/** Two short rows instead of one endless list: first the kind of reading, then the reading. */
+@Composable
+fun MetricChoices(options: List<MetricDefinition>, selected: String?, onSelect: (MetricDefinition) -> Unit) {
+    val families = options.map { it.family }.distinct().sortedBy { it.ordinal }
+    var family by remember(selected) { mutableStateOf(options.firstOrNull { it.id == selected }?.family ?: families.firstOrNull()) }
+    Choices(families.map { it to stringResource(it.title) }, family) { family = it }
+    val shown = options.filter { it.family == family }
+    // A fresh list per family starts at its beginning.
+    androidx.compose.runtime.key(family) {
+        Choices(shown.map { it.id to stringResource(it.name) }, selected.orEmpty(), glyph = { id -> shown.firstOrNull { it.id == id }?.let { Renderer.glyph(it) } }) { id -> shown.firstOrNull { it.id == id }?.let(onSelect) }
+    }
+}
+
+/** A share of a whole as a length. */
+@Composable
+fun Track(share: Float, hue: Color, modifier: Modifier = Modifier, height: Dp = 12.dp) =
+    Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(hue.copy(alpha = 0.14f))) {
+        Box(Modifier.fillMaxWidth(share.coerceIn(0.02f, 1f)).height(height).clip(CircleShape).background(hue))
+    }

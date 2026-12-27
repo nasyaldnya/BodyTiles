@@ -213,4 +213,51 @@ class SyncEngineTest {
         sync(Source.ACTIVITY, manual = true)
         assertFalse(distance(), "5000" in distance())
     }
+
+    @Test fun `repeated pulls do not postpone the next full refresh`() {
+        sync(Source.SLEEP, manual = true)
+        repeat(5) { now += 15_000; sync(Source.SLEEP, manual = true) }
+        assertEquals(2, sleepCalls())
+    }
+
+    @Test fun `a service the account lacks is not an error and is not asked again at once`() {
+        answer = { if ("nutrition" in it) code(403) else null }
+        assertEquals(SyncResult.Done, sync(Source.NUTRITION, Source.SLEEP))
+        assertNull(settings.now.error)
+        sync(Source.NUTRITION, Source.SLEEP)
+        assertEquals(1, paths.count { "nutrition" in it })
+    }
+
+    @Test fun `a workout page is stored and forgotten with its workout`() {
+        answer = { path ->
+            when {
+                path.endsWith("/workouts") -> code(404)
+                "activity-service" in path -> ok("""{"summaryDTO":{"duration":60}}""")
+                "activities/search" in path -> ok("""[{"activityId":8,"startTimeLocal":"2026-07-10 06:00:00"}]""")
+                else -> null
+            }
+        }
+        assertNull(runBlocking { engine.workout(7) })
+        assertTrue(stored("detail.7"))
+        sync(Source.ACTIVITY)
+        assertFalse(stored("detail.7"))
+    }
+
+    @Test fun `a limit met on a workout page stops everything else`() {
+        answer = { if ("activity-service" in it) code(429, "600") else null }
+        assertEquals(SyncError.LIMITED, runBlocking { engine.workout(7) })
+        paths.clear()
+        sync(Source.SLEEP, manual = true)
+        assertTrue(paths.isEmpty())
+    }
+
+    @Test fun `forgetting a source removes its readings`() {
+        answer = { if ("menstrual" in it) ok("""{"dayInCycle":3,"periodLength":5}""") else null }
+        sync(Source.CYCLE)
+        assertTrue(stored("cycle.day"))
+        runBlocking { engine.forget(Source.CYCLE) }
+        assertFalse(stored("cycle.day"))
+    }
+
+    private fun stored(id: String) = runBlocking { db.dao().readingList() }.any { it.metricId == id }
 }

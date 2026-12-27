@@ -4,11 +4,14 @@
 
 Android widgets you design yourself, and a page you arrange your way, for the data from your Garmin watch.
 
-<p><img src="docs/images/today.png" width="240" alt="Today page"> <img src="docs/images/metrics.png" width="240" alt="More metrics"> <img src="docs/images/studio.png" width="240" alt="Design library"></p>
+<p><img src="docs/images/today.png" width="240" alt="Today page"> <img src="docs/images/workout.png" width="240" alt="Workout page"> <img src="docs/images/studio.png" width="240" alt="Design library"></p>
 
 The screenshots use demo data.
 
 - **Your page:** every metric is a card you can drag, resize, remove and bring back. Tap a card for its history.
+- **Widgets that ask:** when you add one, you pick what it shows from your actual readings, and you can change it any time.
+- **Colours with meaning:** stress, energy, sleep score and HRV take the colour of their level, always next to its name.
+- **Workouts as pictures:** heart-rate zones, training effect, pace, sections and the planned session.
 - **Free editor:** an 8×8 grid, twelve shapes, and separate colours for light and dark.
 - **Fully local:** your phone talks to Garmin directly. No server, account or analytics.
 - **Sharing:** a design exports as a JSON file with its layout only, never readings or keys.
@@ -21,7 +24,7 @@ The screenshots use demo data.
 
 ## Status
 
-The app has not been tried with a real Garmin account yet; the connection was tested against a mock server. No public build will be released until Garmin clarifies its distribution terms. See the [plan](docs/IMPLEMENTATION_PLAN.ar.md) (Arabic).
+Connecting has been tried with a real Garmin account. The readings added in 0.3.0 were tested with invented replies only. No public build will be released until Garmin clarifies its distribution terms. See the [plan](docs/IMPLEMENTATION_PLAN.ar.md) (Arabic).
 
 [Privacy](PRIVACY.md) · [Building and contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 

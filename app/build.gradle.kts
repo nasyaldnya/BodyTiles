@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.nasyaldnya.gwidgets"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.3.0"
     }
     androidResources { localeFilters += listOf("en", "ar") }
 

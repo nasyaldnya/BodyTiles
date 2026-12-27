@@ -27,6 +27,8 @@ import io.github.nasyaldnya.gwidgets.design.ElementType
 import io.github.nasyaldnya.gwidgets.design.Palettes
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
 import io.github.nasyaldnya.gwidgets.metrics.Formatter
+import io.github.nasyaldnya.gwidgets.metrics.Level
+import io.github.nasyaldnya.gwidgets.metrics.Levels
 import io.github.nasyaldnya.gwidgets.metrics.MetricDefinition
 import io.github.nasyaldnya.gwidgets.metrics.Metrics
 import io.github.nasyaldnya.gwidgets.metrics.Part
@@ -162,7 +164,7 @@ class Renderer(private val context: Context) {
             if (!crowded) drawText(status, end, baseline(mid, statusPaint), statusPaint, Align.END)
             // A card about one family wears that family's hue in its title.
             val family = q.design.elements.mapNotNull { Metrics[it.metric] }.distinctBy { it.family }.singleOrNull()
-            val titleColor = if (lead != null) hue(lead.color, leadMetric, false) else if (family != null) hue(null, family, false) else muted
+            val titleColor = if (lead != null) hue(lead.color, leadMetric, false, q.readings[lead.metric], history(lead, leadMetric!!, q.readings[lead.metric])) else if (family != null) hue(null, family, false) else muted
             val titlePaint = text(size, 500, titleColor)
             val room = area.width() - statusWidth - glyph - gap * 3
             drawText(name(title, titlePaint, room), if (rtl) area.right else area.left, baseline(mid, titlePaint), titlePaint, Align.START)
@@ -178,7 +180,7 @@ class Renderer(private val context: Context) {
             val b = q.design.backdrop ?: return
             val shown = show(b.metric, q.readings[b.metric], q.now, today, f)
             val metric = Metrics[b.metric]
-            val hue = hue(b.color, metric, (shown as? Shown.Value)?.old == true)
+            val hue = hue(b.color, metric, (shown as? Shown.Value)?.old == true, (shown as? Shown.Value)?.reading)
             when (b.type) {
                 BackdropType.TIDE -> drawTide(metric, (shown as? Shown.Value)?.reading, hue)
                 BackdropType.CONTOUR -> drawContour(metric, (shown as? Shown.Value)?.reading, hue)
@@ -316,7 +318,7 @@ class Renderer(private val context: Context) {
             }
             val value = shown as? Shown.Value
             val r = value?.reading
-            val hue = hue(e.color, metric, value?.old == true)
+            val hue = hue(e.color, metric, value?.old == true, r, history(e, metric, r))
             if (e.type != ElementType.ICON) speak(metric, r, value?.dateLabel)
             when (e.type) {
                 ElementType.VALUE -> drawValue(e, box, metric, r, hue, value?.dateLabel)
@@ -702,6 +704,20 @@ class Renderer(private val context: Context) {
                 fill(withAlpha(hue, if (q.dark) 34 else 28))
                 canvas.drawRoundRect(RectF(field.left - 3 * dp, y(bandHigh), field.right + 3 * dp, y(bandLow)), 5 * dp, 5 * dp, paint)
             }
+            // On a scale with levels the line changes colour exactly where it crosses from one to the next.
+            val levels = Levels.scale(m.id)?.takeIf { e.color == null }?.let { steps ->
+                val colors = mutableListOf<Int>()
+                val stops = mutableListOf<Float>()
+                var from = low
+                for ((end, level) in steps) {
+                    for (v in listOf(from, end)) {
+                        colors += color(level)
+                        stops += ((y(v) - field.top) / field.height()).coerceIn(0f, 1f)
+                    }
+                    from = end
+                }
+                LinearGradient(0f, field.top, 0f, field.bottom, colors.reversed().toIntArray(), stops.reversed().toFloatArray(), Shader.TileMode.CLAMP)
+            }
             // Split at gaps: a missing sample is a break in the line, not a dip to zero.
             val runs = mutableListOf<MutableList<Pair<Float, Float>>>()
             // Intraday sampling is sparse at night on some watches, so short holes are bridged.
@@ -727,7 +743,9 @@ class Renderer(private val context: Context) {
                     paint.shader = null
                 }
                 stroke(hue, 2.2f * dp)
+                paint.shader = levels
                 canvas.drawPath(path, paint)
+                paint.shader = null
             }
             if (extremes) {
                 // The day's highest and lowest points carry their values, which gives the curve its scale.
@@ -781,7 +799,11 @@ class Renderer(private val context: Context) {
                 } else {
                     val h = max(w * 0.5f, height(v))
                     val rad = min(w / 2, 7 * dp)
-                    fill(if (i == series.lastIndex) hue else withAlpha(hue, if (goal != null && v >= goal) 165 else 88))
+                    val level = if (e.color == null) Levels.of(m, v, r) else null
+                    fill(
+                        if (level != null) withAlpha(color(level), if (i == series.lastIndex) 255 else 185)
+                        else if (i == series.lastIndex) hue else withAlpha(hue, if (goal != null && v >= goal) 165 else 88),
+                    )
                     canvas.drawRoundRect(RectF(cx - w / 2, bottom - h, cx + w / 2, bottom), rad, rad, paint)
                 }
             }
@@ -797,12 +819,14 @@ class Renderer(private val context: Context) {
             val end = runCatching { LocalDate.parse(r?.day) }.getOrDefault(today)
             p.textAlign = Paint.Align.CENTER
             val step = if (count <= 7) 1 else 7
+            // The last label may not pass the drawing's own edge, where it would be cut.
+            val edge = if (count > 1) x(count - 1) + (x(count - 1) - x(0)) / (count - 1) / 2 else card.width()
             for (i in count - 1 downTo 0 step step) {
                 val date = end.minusDays(count - 1L - i)
                 val label = if (count <= 7) f.weekday(date) else f.date(date, "d/M")
                 if (i == count - 1) { p.color = foreground } else p.color = muted
                 val half = p.measureText(label) / 2
-                canvas.drawText(label, x(i).coerceIn(half, card.width() - half), y, p)
+                canvas.drawText(label, min(x(i), min(edge, card.width()) - half).coerceAtLeast(half), y, p)
             }
         }
 
@@ -1020,9 +1044,16 @@ class Renderer(private val context: Context) {
             paint.pathEffect = if (dash > 0) DashPathEffect(floatArrayOf(dash, dash + width), 0f) else null
         }
 
+        /** The number a drawing leads with: the average of the days it shows, or the reading itself. */
+        private fun history(e: Element, m: MetricDefinition, r: Reading?): Double? =
+            if (isHistory(m)) r?.series?.takeLast(e.days)?.filterNotNull()?.takeIf { it.isNotEmpty() }?.average() else r?.value
+
+        fun color(level: Level): Int = Color.parseColor(Palettes.level(level.role, q.dark))
         fun color(role: String): Int = Color.parseColor(Palettes.resolve(q.design.theme, q.dark, role))
-        fun hue(role: String?, metric: MetricDefinition?, old: Boolean): Int {
-            val c = color(role ?: metric?.family?.role ?: "accent")
+        /** A colour the user chose always wins. Otherwise a reading with levels takes the colour of its level. */
+        fun hue(role: String?, metric: MetricDefinition?, old: Boolean, r: Reading? = null, value: Double? = r?.value): Int {
+            val level = if (role == null && metric != null) Levels.of(metric, value, r) else null
+            val c = level?.let(::color) ?: color(role ?: metric?.family?.role ?: "accent")
             return if (old) ColorUtils.blendARGB(c, muted, 0.6f) else c
         }
 
@@ -1053,17 +1084,20 @@ class Renderer(private val context: Context) {
             "steps" -> Glyph.STEPS
             "heart", "resting" -> Glyph.HEART
             "stress" -> Glyph.STRESS
-            "calories" -> Glyph.FLAME
+            "calories", "food" -> Glyph.FLAME
             "distance" -> Glyph.DISTANCE
             "floors" -> Glyph.FLOORS
             "hydration" -> Glyph.DROP
-            "intensity" -> Glyph.TIMER
+            "intensity", "active", "sedentary" -> Glyph.TIMER
             "breathing" -> Glyph.BREATH
             "oxygen" -> Glyph.OXYGEN
             "sleep", "sleepScore" -> Glyph.MOON
             "hrv" -> Glyph.RECOVERY
             "vo2max" -> Glyph.VO2
             "fitnessAge" -> Glyph.AGE
+            "altitude" -> Glyph.HIKE
+            "snapshot" -> Glyph.CHART
+            "cycle" -> Glyph.RING
             "weight" -> Glyph.WEIGHT
             else -> workoutGlyph(reading?.status)
         }

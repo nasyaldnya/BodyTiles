@@ -51,6 +51,28 @@ class GarminClient(
         }
     }
 
+    /** The original file of a workout, exactly as the watch recorded it. Null when Garmin has none. */
+    suspend fun file(path: String): ByteArray? = withContext(Dispatchers.IO) {
+        fun load(token: String): Pair<Int, ByteArray> = try {
+            http.newCall(Request.Builder().url(baseUrl + path).header("Authorization", "Bearer $token").build()).execute().use { reply ->
+                if (reply.code == 429) throw GarminException.RateLimited(reply.header("Retry-After")?.let(::retryAt))
+                val source = reply.body.source()
+                // A long ride with maps is a few megabytes. Anything far larger is not a workout.
+                if (source.request(MAX_FILE + 1)) throw GarminException.Server(reply.code)
+                reply.code to source.readByteArray()
+            }
+        } catch (_: IOException) {
+            throw GarminException.Offline()
+        }
+        val first = token(rejected = null)
+        val (code, bytes) = load(first).let { if (it.first == 401) load(token(rejected = first)) else it }
+        when {
+            code == 204 || code == 404 -> null
+            code !in 200..299 -> throw GarminException.Server(code)
+            else -> bytes.takeIf { it.isNotEmpty() }
+        }
+    }
+
     /** Exchanges a key without storing it, so a typo never replaces a working connection. */
     suspend fun exchange(apiKey: String): Pair<String, Long> = withContext(Dispatchers.IO) {
         // Pasted text can hide direction marks, which are illegal in a header.
@@ -137,6 +159,7 @@ class GarminClient(
     companion object {
         fun isSafe(secret: String) = secret.isNotEmpty() && secret.all { it in '!'..'~' }
         private const val TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
+        private const val MAX_FILE = 32L * 1024 * 1024
         private const val REFRESH_WINDOW = 60 * 60 * 1000L
     }
 }

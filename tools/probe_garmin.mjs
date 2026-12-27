@@ -24,6 +24,13 @@ export const endpoints = {
   vo2max: () => `/metrics-service/metrics/maxmet/daily/${day(89)}/${day()}`,
   fitnessAge: () => `/fitnessage-service/fitnessage/v2/${day()}`,
   weight: () => `/weight-service/weight/range/${day(89)}/${day()}`,
+  hydrationHistory: () => `/usersummary-service/stats/hydration/daily/${day(27)}/${day()}`,
+  nutrition: () => `/nutrition-service/food/logs/${day()}?includeMedia=false`,
+  weightGoal: () => `/goal-service/goal/user/effective/weightgoal/${day()}/${day()}`,
+  acclimation: () => `/wellness-service/wellness/daily/spo2acclimation/${day()}`,
+  snapshot: () => `/wellnessactivity-service/activity/summary/range/${day(27)}/${day()}`,
+  heartZones: () => '/biometric-service/heartRateZones/v2',
+  profile: () => '/userprofile-service/userprofile/settings',
 }
 
 /** Lists every field path with its type. Keys that look like data (dates, ids) are masked. */

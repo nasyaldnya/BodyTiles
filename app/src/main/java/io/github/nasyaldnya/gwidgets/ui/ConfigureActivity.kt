@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,9 +36,21 @@ import io.github.nasyaldnya.gwidgets.design.Templates
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
 import io.github.nasyaldnya.gwidgets.localized
 import io.github.nasyaldnya.gwidgets.render.Glyph
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import io.github.nasyaldnya.gwidgets.design.CardSize
+import io.github.nasyaldnya.gwidgets.design.Cards
+import io.github.nasyaldnya.gwidgets.metrics.Family
+import io.github.nasyaldnya.gwidgets.metrics.Metrics
 import kotlinx.coroutines.launch
 
-/** Opened by the launcher: choose a design for a new widget, or edit the one it already has. */
+/** Opened by the launcher and from the studio: choose what a widget shows, or edit the design it already has. */
 class ConfigureActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
 
@@ -80,28 +90,67 @@ class ConfigureActivity : ComponentActivity() {
     private fun Screen(id: Int, aspect: Float, done: () -> Unit) {
         val target = remember { EditTarget.Installed(id) }
         var editing by rememberSaveable { mutableStateOf<Boolean?>(null) }
-        LaunchedEffect(Unit) { if (editing == null) editing = model.repository.load(target) != null }
+        var current by remember { mutableStateOf<WidgetDesign?>(null) }
+        LaunchedEffect(Unit) {
+            // A widget that still shows its first design was never asked what it should show, so there is nothing to edit yet.
+            current = model.repository.load(target)?.takeIf { design -> Templates.all.none { it.design(this@ConfigureActivity) == design } }
+            if (editing == null) editing = false
+        }
         val scope = rememberCoroutineScope()
         val choose: (WidgetDesign) -> Unit = { design -> scope.launch { model.repository.save(target, design); done() } }
         when (editing) {
             null -> Unit
             true -> EditorScreen(target, aspect.takeIf { it > 0 }, model, onClose = ::finish, onSaved = done, onReplace = { editing = false })
-            false -> Readable { Chooser(choose) }
+            false -> Chooser(aspect, onEdit = { editing = true }.takeIf { current != null }, choose)
         }
     }
 
+    /** Every choice is drawn with the user's own reading, so the list already shows the answer. */
     @Composable
-    private fun Chooser(choose: (WidgetDesign) -> Unit) {
+    private fun Chooser(aspect: Float, onEdit: (() -> Unit)?, choose: (WidgetDesign) -> Unit) {
         val saved by model.designs.collectAsStateWithLifecycle()
-        val templates = remember { Templates.all.map { it.design(this) } }
+        val live = LocalLive.current
+        val materials = palette(LocalPaletteId.current)
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val size = when {
+            aspect > 1.4f -> CardSize.WIDE
+            AppWidgetManager.getInstance(this).getAppWidgetOptions(intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 240 -> CardSize.LARGE
+            else -> CardSize.SMALL
+        }
+        var filter by rememberSaveable { mutableStateOf(ALL) }
+        val designs = remember(filter, saved, size, materials, rtl) {
+            fun metrics(family: Family?) = Metrics.offered(model.settings.now.cycle).filter { m -> Cards.offered.any { it.id == m.id } && (family == null || m.family == family) }
+                // What the user actually has comes first.
+                .sortedBy { live.readings[it.id] == null }.map { Cards.design(it, size, getString(it.shortName), materials, rtl) }
+            when (filter) {
+                ALL -> metrics(null)
+                MINE -> saved.map { it.design }
+                READY -> Templates.all.map { it.design(this) }
+                else -> metrics(Family.valueOf(filter))
+            }
+        }
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            TopBar(stringResource(R.string.choose_design), ::finish, Glyph.CLOSE)
-            LazyColumn(contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                items(saved.map { it.design } + templates) { design ->
-                    val share = if (design.aspect > 1.4f || design.grid.rows > 6) 1f else 0.55f
-                    DesignImage(design, Modifier.fillMaxWidth(share).aspectRatio(design.aspect.coerceIn(0.6f, 4f)).clip(RoundedCornerShape(26.dp)).clickable { choose(design) })
+            TopBar(stringResource(R.string.pick_title), ::finish, Glyph.CLOSE)
+            val filters = listOf(ALL to stringResource(R.string.pick_all)) + Family.entries.map { it.name to stringResource(it.title) } +
+                (READY to stringResource(R.string.pick_ready)) + listOfNotNull((MINE to stringResource(R.string.pick_mine)).takeIf { saved.isNotEmpty() })
+            Choices(filters, filter, Modifier.padding(start = 16.dp, bottom = 8.dp)) { filter = it }
+            LazyVerticalGrid(
+                GridCells.Fixed(gridColumns()), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (onEdit != null) item(span = { GridItemSpan(maxLineSpan) }) { QuietButton(stringResource(R.string.pick_edit), Modifier.fillMaxWidth(), Glyph.EDIT, onClick = onEdit) }
+                items(designs, span = { GridItemSpan(if (it.aspect > 1.4f || it.grid.rows > 6 || size == CardSize.LARGE) 2 else 1) }) { design ->
+                    // Drawn in the widget's own proportions, exactly as it will look.
+                    val shape = if (filter == MINE || filter == READY || aspect == 0f) design.aspect.coerceIn(0.6f, 4f) else aspect
+                    DesignImage(design, Modifier.fillMaxWidth().aspectRatio(shape).clip(RoundedCornerShape(26.dp)).clickable { choose(design) }.border(1.dp, LocalInk.current.muted.copy(alpha = 0.22f), RoundedCornerShape(26.dp)))
                 }
             }
         }
+    }
+
+    companion object {
+        private const val ALL = "all"
+        private const val MINE = "mine"
+        private const val READY = "ready"
     }
 }

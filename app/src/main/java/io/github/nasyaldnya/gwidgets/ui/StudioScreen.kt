@@ -60,6 +60,9 @@ import io.github.nasyaldnya.gwidgets.design.Templates
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
 import io.github.nasyaldnya.gwidgets.render.Glyph
 import io.github.nasyaldnya.gwidgets.widget.Pinning
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,6 +123,12 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
             try { incoming = readDesign(context, uri) } catch (e: DesignException) { Toast.makeText(context, problemText(e.problem), Toast.LENGTH_LONG).show() }
         }
     }
+    var installed by remember { mutableStateOf(emptyList<Pair<Int, WidgetDesign>>()) }
+    // Widgets change outside the app, so the list is read again on every return to it.
+    LifecycleResumeEffect(Unit) {
+        val job = scope.launch { installed = model.repository.installedDesigns() }
+        onPauseOrDispose { job.cancel() }
+    }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     LazyVerticalGrid(
         GridCells.Fixed(gridColumns()), Modifier.fillMaxSize(),
@@ -135,6 +144,20 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
                     QuietButton(stringResource(R.string.import_design), glyph = Glyph.DOWNLOAD) { picker.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
                 }
             }
+        }
+        if (installed.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp)) {
+                    Text(stringResource(R.string.on_screen), style = MaterialTheme.typography.titleSmall, color = ink.muted)
+                    Text(stringResource(R.string.on_screen_hint), style = MaterialTheme.typography.bodyMedium, color = ink.muted)
+                }
+            }
+            items(installed, key = { "w-${it.first}" }, span = { GridItemSpan(if (it.second.aspect > 1.4f || it.second.grid.rows > 6) 2 else 1) }) { (id, design) ->
+                Tile(design) {
+                    context.startActivity(Intent(context, ConfigureActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+                }
+            }
+            if (designs.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.templates), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp), style = MaterialTheme.typography.titleSmall, color = ink.muted) }
         }
         if (designs.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.my_designs), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp), style = MaterialTheme.typography.titleSmall, color = ink.muted) }

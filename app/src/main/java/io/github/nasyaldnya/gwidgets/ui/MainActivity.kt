@@ -157,7 +157,7 @@ class MainActivity : ComponentActivity() {
             Routes.SETTINGS -> Tabs(route, nav) { Readable { SettingsScreen(model, state, nav, onLanguage = ::recreate) } }
             Routes.CONNECT -> Readable { ConnectScreen(model, onClose = nav::back, onDone = { nav.open(Routes.TODAY) }) }
             Routes.WORKOUTS -> Readable { WorkoutsScreen(nav) }
-            "workout" -> Readable { WorkoutScreen(argument.toLongOrNull(), nav) }
+            "workout" -> Readable { WorkoutScreen(argument.toLongOrNull(), model, nav) }
             "metric" -> Readable { MetricScreen(argument, model, nav) }
             "template" -> Readable { TemplateScreen(argument, model, nav) }
             "design" -> EditorScreen(EditTarget.Library(argument), null, model, onClose = nav::back)

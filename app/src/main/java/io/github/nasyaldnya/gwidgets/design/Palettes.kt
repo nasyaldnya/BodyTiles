@@ -19,6 +19,11 @@ object Palettes {
         "recovery" to "#CFA0FF", "calm" to "#7CC4F5", "body" to "#CBD97A",
     )
 
+    /** Best to worst. Kept apart from the family hues so that a level never looks like a family. */
+    private val levelLight = mapOf("level1" to "#1F6FA8", "level2" to "#2E7D4F", "level3" to "#B4530A", "level4" to "#C0262D")
+    private val levelDark = mapOf("level1" to "#7CC4F5", "level2" to "#7FD8A0", "level3" to "#FFB067", "level4" to "#FF7474")
+    fun level(role: String, dark: Boolean): String = (if (dark) levelDark else levelLight).getValue(role)
+
     private fun colors(background: String, surface: String, foreground: String, muted: String, accent: String) =
         roles.zip(listOf(background, surface, foreground, muted, accent)).toMap()
 

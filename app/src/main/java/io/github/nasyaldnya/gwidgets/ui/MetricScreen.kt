@@ -63,6 +63,13 @@ import io.github.nasyaldnya.gwidgets.metrics.Metrics
 import io.github.nasyaldnya.gwidgets.metrics.Reading
 import io.github.nasyaldnya.gwidgets.metrics.Workout
 import io.github.nasyaldnya.gwidgets.render.Renderer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import io.github.nasyaldnya.gwidgets.metrics.Event
+import io.github.nasyaldnya.gwidgets.metrics.Level
+import io.github.nasyaldnya.gwidgets.metrics.Levels
+import io.github.nasyaldnya.gwidgets.metrics.Shown
+import io.github.nasyaldnya.gwidgets.metrics.show
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
@@ -78,7 +85,7 @@ fun MetricScreen(id: String, model: AppModel, nav: Navigator) {
     val palette = palette(LocalPaletteId.current).lifted()
     val historyId = Cards.historyOf[id] ?: id.takeIf { it.endsWith(".days") }
     // A page may need a history that no card or widget has asked for yet.
-    LaunchedEffect(id) { model.sync(manual = false, extra = setOfNotNull(metric.source, Metrics[historyId]?.source)) }
+    LaunchedEffect(id) { model.sync(manual = false, extra = (listOf(id, historyId) + Cards.related(id)).mapNotNull { Metrics[it]?.source }.toSet()) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopBar(stringResource(metric.name), nav::back)
@@ -99,6 +106,18 @@ fun MetricScreen(id: String, model: AppModel, nav: Navigator) {
                     else History(historyMetric, history, f)
                 }
             }
+            val today = today(live.now)
+            val related = Cards.related(id).mapNotNull { key -> (show(key, live.readings[key], live.now, today, f) as? Shown.Value)?.let { Metrics[key]!! to it } }.filter { it.second.reading.value != null }
+            if (related.isNotEmpty()) Panel {
+                Text(stringResource(R.string.related), style = MaterialTheme.typography.titleMedium)
+                related.forEach { (m, shown) -> RelatedRow(m, shown, f) }
+            }
+            val events = live.readings[if (id.startsWith("bodyBattery")) "bodyBattery.day" else id]?.takeIf { it.day == today.toString() }?.events.orEmpty()
+            if (events.isNotEmpty()) Panel {
+                val meals = metric.id.startsWith("food")
+                Text(stringResource(if (meals) R.string.events_food else R.string.events_energy), style = MaterialTheme.typography.titleMedium)
+                events.forEach { EventRow(it, meals, f) }
+            }
             Panel {
                 Text(stringResource(R.string.about), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(about(id)), style = MaterialTheme.typography.bodyLarge, color = ink.muted)
@@ -107,15 +126,58 @@ fun MetricScreen(id: String, model: AppModel, nav: Navigator) {
     }
 }
 
+@Composable
+private fun RelatedRow(metric: MetricDefinition, shown: Shown.Value, f: Formatter) {
+    val ink = LocalInk.current
+    val r = shown.reading
+    val value = r.value ?: return
+    val level = Levels.of(metric, value, r)
+    // Ratings such as "restful" add meaning; "of 150 g" and an older date add context.
+    val note = listOfNotNull(f.verdict(metric, r), shown.dateLabel).joinToString(" · ")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        GlyphIcon(Renderer.glyph(metric), size = 20.dp, tint = level?.let(ink::level) ?: ink.family(metric.family.role))
+        Column(Modifier.weight(1f)) {
+            Text(f.name(metric), style = MaterialTheme.typography.bodyLarge)
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = ink.muted)
+            // Readings on a known scale are easier to judge as a length than as a number.
+            (r.goal?.takeIf { it > 0 } ?: metric.scaleMax)?.let { Track((value / it).toFloat(), level?.let(ink::level) ?: ink.family(metric.family.role), Modifier.padding(top = 6.dp), 6.dp) }
+        }
+        Text(f.plain(value, metric.unit), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun EventRow(e: Event, meal: Boolean, f: Formatter) {
+    val ink = LocalInk.current
+    val at = runCatching { LocalDateTime.parse(e.start) }.getOrNull()
+    val note = listOfNotNull(at?.let(f::clock), e.seconds?.takeIf { it >= 60 }?.let { f.plain(it, MetricUnit.SECONDS) }).joinToString(" · ")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(f.event(e), style = MaterialTheme.typography.bodyLarge)
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = ink.muted)
+        }
+        val value = e.value ?: return@Row
+        Text(
+            if (meal) f.plain(value, MetricUnit.KCAL) else f.signed(value), style = MaterialTheme.typography.titleMedium,
+            color = if (meal) ink.foreground else ink.level(if (value > 0) Level.GOOD else Level.FAIR),
+        )
+    }
+}
+
 private fun about(id: String): Int = when {
     id.startsWith("bodyBattery") -> R.string.about_energy
     id.startsWith("steps") -> R.string.about_steps
     id == "heart.resting" || id.startsWith("resting") -> R.string.about_resting
     id.startsWith("stress") -> R.string.about_stress
-    id.startsWith("sleep") -> R.string.about_sleep
+    id.startsWith("sleep") && id != "sleep.oxygen" -> R.string.about_sleep
     id.startsWith("hrv") -> R.string.about_hrv
     id.startsWith("vo2max") -> R.string.about_vo2
     id.startsWith("fitnessAge") -> R.string.about_fitness
+    id.startsWith("oxygen") || id == "sleep.oxygen" -> R.string.about_oxygen
+    id.startsWith("food") -> R.string.about_food
+    id.startsWith("weight") -> R.string.about_weight
+    id.startsWith("snapshot") -> R.string.about_snapshot
+    id.startsWith("cycle") -> R.string.about_cycle
     else -> R.string.about_general
 }
 
@@ -147,7 +209,8 @@ private fun History(metric: MetricDefinition, reading: Reading, f: Formatter) {
     Choices(listOf(7 to stringResource(R.string.days_7), 28 to stringResource(R.string.days_28)), days) { days = it }
 
     // Heart metrics never approach zero, so a line on a close scale tells more than bars.
-    val bars = metric.id != "hrv.days" && metric.id != "resting.days"
+    val bars = metric.id !in setOf("hrv.days", "resting.days", "oxygen.days", "breathing.days")
+    fun tint(v: Double) = Levels.of(metric, v, reading)?.let(ink::level)
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall
     val summary = "${stringResource(metric.name)}. ${stringResource(R.string.average)} ${plain(known.average())}, " +
@@ -175,7 +238,7 @@ private fun History(metric: MetricDefinition, reading: Reading, f: Formatter) {
             drawRoundRect(hue.copy(alpha = 0.13f), Offset(0f, y(reading.high)), Size(size.width, y(reading.low) - y(reading.high)), CornerRadius(10.dp.toPx()))
         }
         picked?.let { drawLine(ink.muted.copy(alpha = 0.6f), Offset(x(it), 0f), Offset(x(it), bottom), 1.dp.toPx()) }
-        if (bars) drawBars(series, picked, hue, pitch, bottom, ::y) else drawCurve(series, picked, hue, ink, ::x, ::y)
+        if (bars) drawBars(series, picked, hue, ::tint, pitch, bottom, ::y) else drawCurve(series, picked, hue, ::tint, ink, ::x, ::y)
         reading.goal?.takeIf { metric.hasGoal && it > 0 }?.let {
             drawLine(ink.foreground.copy(alpha = 0.45f), Offset(0f, y(it)), Offset(size.width, y(it)), 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
         }
@@ -184,6 +247,7 @@ private fun History(metric: MetricDefinition, reading: Reading, f: Formatter) {
             drawText(text, topLeft = Offset((x(i) - text.size.width / 2).coerceIn(0f, size.width - text.size.width), size.height - text.size.height))
         }
     }
+    Levels.scale(metric.id)?.let { LevelKey(it, metric, f) }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Stat(stringResource(R.string.lowest), plain(known.min()), Modifier.weight(1f))
         Stat(stringResource(R.string.highest), plain(known.max()), Modifier.weight(1f))
@@ -195,18 +259,38 @@ private fun History(metric: MetricDefinition, reading: Reading, f: Formatter) {
     }
 }
 
-private fun DrawScope.drawBars(series: List<Double?>, picked: Int?, hue: Color, pitch: Float, bottom: Float, y: (Double) -> Float) {
+/** Names every colour with its range, so the chart never relies on colour alone. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LevelKey(steps: List<Pair<Double, Level>>, metric: MetricDefinition, f: Formatter) {
+    val ink = LocalInk.current
+    val daily = when { metric.id.startsWith("stress") -> "stress.average"; metric.id.startsWith("bodyBattery") -> "bodyBattery.latest"; else -> "sleep.score" }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        steps.forEachIndexed { i, (end, level) ->
+            val from = if (i == 0) 0 else steps[i - 1].first.toInt() + 1
+            val name = f.verdict(Metrics[daily]!!, Reading(value = end, status = when (level) { Level.BEST -> "EXCELLENT"; Level.GOOD -> "GOOD"; Level.FAIR -> "FAIR"; Level.POOR -> "POOR" })).orEmpty()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(ink.level(level)))
+                Text("$name \u2066$from\u2013${end.toInt()}\u2069", style = MaterialTheme.typography.bodySmall, color = ink.muted)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawBars(series: List<Double?>, picked: Int?, hue: Color, tint: (Double) -> Color?, pitch: Float, bottom: Float, y: (Double) -> Float) {
     val width = (pitch * 0.62f).coerceAtMost(30.dp.toPx())
     series.forEachIndexed { i, v ->
         val x = pitch * (i + 0.5f)
         if (v == null) return@forEachIndexed drawCircle(hue.copy(alpha = 0.35f), 2.dp.toPx(), Offset(x, bottom - 3.dp.toPx()))
         val strong = i == (picked ?: series.lastIndex)
         val top = y(v).coerceAtMost(bottom - width / 2)
-        drawRoundRect(hue.copy(alpha = if (strong) 1f else 0.38f), Offset(x - width / 2, top), Size(width, bottom - top), CornerRadius(minOf(width / 2, 8.dp.toPx())))
+        // A level must stay recognisable on every bar, so levelled bars fade less.
+        val level = tint(v)
+        drawRoundRect(level?.copy(alpha = if (strong) 1f else 0.72f) ?: hue.copy(alpha = if (strong) 1f else 0.38f), Offset(x - width / 2, top), Size(width, bottom - top), CornerRadius(minOf(width / 2, 8.dp.toPx())))
     }
 }
 
-private fun DrawScope.drawCurve(series: List<Double?>, picked: Int?, hue: Color, ink: Ink, x: (Int) -> Float, y: (Double) -> Float) {
+private fun DrawScope.drawCurve(series: List<Double?>, picked: Int?, hue: Color, tint: (Double) -> Color?, ink: Ink, x: (Int) -> Float, y: (Double) -> Float) {
     // A missing day breaks the line instead of being invented.
     for (i in 1..series.lastIndex) {
         val a = series[i - 1] ?: continue
@@ -216,9 +300,9 @@ private fun DrawScope.drawCurve(series: List<Double?>, picked: Int?, hue: Color,
     series.forEachIndexed { i, v ->
         if (v == null) return@forEachIndexed
         val strong = i == (picked ?: series.indexOfLast { it != null })
-        if (strong || series.size <= 7) {
+        if (strong || series.size <= 7 || tint(v) != null) {
             drawCircle(ink.card, (if (strong) 7 else 4).dp.toPx(), Offset(x(i), y(v)))
-            drawCircle(hue, (if (strong) 5f else 2.6f).dp.toPx(), Offset(x(i), y(v)))
+            drawCircle(tint(v) ?: hue, (if (strong) 5f else 2.6f).dp.toPx(), Offset(x(i), y(v)))
         }
     }
 }
@@ -265,69 +349,14 @@ fun WorkoutsScreen(nav: Navigator) {
 }
 
 @Composable
-private fun WorkoutMark(w: Workout) {
+internal fun WorkoutMark(w: Workout) {
     val hue = LocalInk.current.family(Family.MOVE.role)
     Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(hue.copy(alpha = 0.17f)), contentAlignment = Alignment.Center) { GlyphIcon(Renderer.workoutGlyph(w.type), size = 26.dp, tint = hue) }
 }
 
-private fun workoutDay(w: Workout, f: Formatter, today: LocalDate): String {
+internal fun workoutDay(w: Workout, f: Formatter, today: LocalDate): String {
     val at = runCatching { LocalDateTime.parse(w.start) }.getOrNull() ?: return ""
     return "${f.day(at.toLocalDate().toString(), today)}  ${f.clock(at)}"
 }
 
-@Composable
-fun WorkoutScreen(id: Long?, nav: Navigator) {
-    val live = LocalLive.current
-    val context = LocalContext.current
-    val f = remember(context) { Formatter(context) }
-    val ink = LocalInk.current
-    val w = live.readings["workout.latest"]?.workouts?.firstOrNull { it.id == id } ?: return LaunchedEffect(Unit) { nav.back() }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TopBar(f.workoutType(w.type), nav::back)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Panel {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    WorkoutMark(w)
-                    Column {
-                        Text(w.name ?: f.workoutType(w.type), style = MaterialTheme.typography.titleLarge)
-                        Text(workoutDay(w, f, today(live.now)), color = ink.muted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                val unit = { key: String -> Metrics[key]!!.unit }
-                val stats = listOfNotNull(
-                    w.distance?.let { stringResource(R.string.s_distance) to f.plain(it, unit("workout.distance")) },
-                    w.duration?.let { stringResource(R.string.s_duration) to f.plain(it, unit("workout.duration")) },
-                    w.heart?.let { stringResource(R.string.s_heart) to f.plain(it, unit("workout.heart")) },
-                    w.maxHeart?.let { stringResource(R.string.max_heart) to f.plain(it, unit("workout.heart")) },
-                    w.calories?.let { stringResource(R.string.m_calories) to f.plain(it, unit("calories.active")) },
-                    w.climb?.takeIf { it > 0 }?.let { stringResource(R.string.climb) to f.plain(it, unit("distance.today")) },
-                    w.load?.let { stringResource(R.string.load) to f.whole(it) },
-                )
-                stats.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        pair.forEach { (label, value) -> Stat(label, value, Modifier.weight(1f)) }
-                        if (pair.size == 1) Box(Modifier.weight(1f))
-                    }
-                }
-            }
-            val most = w.zones.maxOrNull() ?: 0.0
-            if (most > 0) Panel {
-                Text(stringResource(R.string.zones), style = MaterialTheme.typography.titleMedium)
-                val hue = ink.family(Family.HEART.role)
-                w.zones.forEachIndexed { i, seconds ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row {
-                            Text(stringResource(R.string.zone, i + 1), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = ink.muted)
-                            Text(f.plain(seconds, unitSeconds), style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(hue.copy(alpha = 0.12f))) {
-                            Box(Modifier.fillMaxWidth((seconds / most).toFloat().coerceIn(0.02f, 1f)).height(10.dp).clip(CircleShape).background(hue.copy(alpha = 0.4f + 0.15f * i)))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private val unitSeconds = MetricUnit.SECONDS
+internal val unitSeconds = MetricUnit.SECONDS

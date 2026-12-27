@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 enum class Mode { DEMO, GARMIN, OFF }
 enum class SyncError { OFFLINE, LIMITED, SERVER, KEY_REJECTED }
+enum class Units { GARMIN, METRIC, IMPERIAL }
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
 data class SettingsState(
@@ -25,7 +26,18 @@ data class SettingsState(
     val error: SyncError?,
     /** What the launcher's widget list currently shows. */
     val previewKey: String?,
-)
+    val units: Units,
+    /** What the Garmin account uses, once known. */
+    val garminImperial: Boolean,
+    /** Menstrual data stays off until the user turns it on. */
+    val cycle: Boolean,
+    /** The last refresh that asked for everything again. */
+    val lastForced: Long,
+    /** Which built-in cards an arranged dashboard has already been offered. */
+    val cardsVersion: Int,
+) {
+    val imperial get() = units == Units.IMPERIAL || (units == Units.GARMIN && garminImperial)
+}
 
 /** Preferences are read while an Activity attaches, which needs a synchronous store. No secrets live here. */
 class Settings(context: Context) {
@@ -50,6 +62,11 @@ class Settings(context: Context) {
             putLong("lastAttempt", next.lastAttempt)
             putString("previewKey", next.previewKey)
             putString("error", next.error?.name)
+            putString("units", next.units.name)
+            putBoolean("garminImperial", next.garminImperial)
+            putBoolean("cycle", next.cycle)
+            putLong("lastForced", next.lastForced)
+            putInt("cardsVersion", next.cardsVersion)
         }
         flow.value = next
     }
@@ -66,6 +83,11 @@ class Settings(context: Context) {
         lastSuccess = prefs.getLong("lastSuccess", 0),
         lastAttempt = prefs.getLong("lastAttempt", 0),
         previewKey = prefs.getString("previewKey", null),
+        units = pick(prefs.getString("units", null), Units.GARMIN),
+        garminImperial = prefs.getBoolean("garminImperial", false),
+        cycle = prefs.getBoolean("cycle", false),
+        cardsVersion = prefs.getInt("cardsVersion", 1),
+        lastForced = prefs.getLong("lastForced", 0),
         error = SyncError.entries.firstOrNull { it.name == prefs.getString("error", null) },
     )
 
