@@ -8,12 +8,9 @@
 
 <a href="README.md">English</a> · <a href="README.ar.md">العربية</a> · <a href="README.zh-CN.md">简体中文</a> · <b>日本語</b>
 
-<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="https://img.shields.io/badge/APK%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-B45309?style=for-the-badge&logo=android&logoColor=white" height="40" alt="APKをダウンロード"></a>
+<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="docs/images/ja/download.png" width="280" alt="アプリをダウンロード"></a>
 
-<img src="https://img.shields.io/badge/Android-12%2B-2E7D78?style=flat-square" alt="Android 12+">
-<img src="https://img.shields.io/badge/%E8%A8%80%E8%AA%9E-4-6B5BA8?style=flat-square" alt="言語: 4">
-<img src="https://img.shields.io/badge/%E3%83%87%E3%83%BC%E3%82%BF-%E7%AB%AF%E6%9C%AB%E3%81%AE%E4%B8%AD%E3%81%A0%E3%81%91-1B3558?style=flat-square" alt="データ: 端末の中だけ">
-<a href="LICENSE"><img src="https://img.shields.io/badge/Apache-2.0-555?style=flat-square" alt="Apache-2.0"></a>
+Android 12以降 · 4つの言語 · データは端末の中だけ · [Apache-2.0](LICENSE)
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/images/ja/hero-dark.webp">

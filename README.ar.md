@@ -8,12 +8,9 @@
 
 <a href="README.md">English</a> · <b>العربية</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
 
-<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="https://img.shields.io/badge/%D9%86%D8%B2%D9%91%D9%84_%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82-B45309?style=for-the-badge&logo=android&logoColor=white" height="40" alt="نزّل التطبيق"></a>
+<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="docs/images/ar/download.png" width="280" alt="نزّل التطبيق"></a>
 
-<img src="https://img.shields.io/badge/%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF-12%2B-2E7D78?style=flat-square" alt="أندرويد 12+">
-<img src="https://img.shields.io/badge/%D8%A7%D9%84%D9%84%D8%BA%D8%A7%D8%AA-4-6B5BA8?style=flat-square" alt="اللغات: 4">
-<img src="https://img.shields.io/badge/%D8%A8%D9%8A%D8%A7%D9%86%D8%A7%D8%AA%D9%83-%D9%81%D9%8A_%D8%AC%D9%87%D8%A7%D8%B2%D9%83-1B3558?style=flat-square" alt="بياناتك: في جهازك">
-<a href="LICENSE"><img src="https://img.shields.io/badge/Apache-2.0-555?style=flat-square" alt="Apache-2.0"></a>
+أندرويد 12 فأحدث · أربع لغات · بياناتك في جهازك · [Apache-2.0](LICENSE)
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/images/ar/hero-dark.webp">

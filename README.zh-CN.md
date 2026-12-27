@@ -8,12 +8,9 @@
 
 <a href="README.md">English</a> · <a href="README.ar.md">العربية</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a>
 
-<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD_APK-B45309?style=for-the-badge&logo=android&logoColor=white" height="40" alt="下载 APK"></a>
+<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="docs/images/zh/download.png" width="280" alt="下载应用"></a>
 
-<img src="https://img.shields.io/badge/Android-12%2B-2E7D78?style=flat-square" alt="Android 12+">
-<img src="https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-4-6B5BA8?style=flat-square" alt="语言: 4">
-<img src="https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-%E5%8F%AA%E7%95%99%E5%9C%A8%E4%BD%A0%E7%9A%84%E8%AE%BE%E5%A4%87%E4%B8%8A-1B3558?style=flat-square" alt="数据: 只留在你的设备上">
-<a href="LICENSE"><img src="https://img.shields.io/badge/Apache-2.0-555?style=flat-square" alt="Apache-2.0"></a>
+Android 12 或更高版本 · 4 种语言 · 数据只留在你的设备上 · [Apache-2.0](LICENSE)
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/images/zh/hero-dark.webp">

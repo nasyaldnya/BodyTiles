@@ -8,12 +8,9 @@
 
 <b>English</b> · <a href="README.ar.md">العربية</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
 
-<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="https://img.shields.io/badge/Download_APK-B45309?style=for-the-badge&logo=android&logoColor=white" height="40" alt="Download APK"></a>
+<a href="https://github.com/nasyaldnya/BodyTiles/releases/latest"><img src="docs/images/en/download.png" width="280" alt="Download the app"></a>
 
-<img src="https://img.shields.io/badge/Android-12%2B-2E7D78?style=flat-square" alt="Android 12+">
-<img src="https://img.shields.io/badge/Languages-4-6B5BA8?style=flat-square" alt="Languages: 4">
-<img src="https://img.shields.io/badge/Data-stays_on_your_phone-1B3558?style=flat-square" alt="Data: stays on your phone">
-<a href="LICENSE"><img src="https://img.shields.io/badge/Apache-2.0-555?style=flat-square" alt="Apache-2.0"></a>
+Android 12 or later · 4 languages · your data stays on your device · [Apache-2.0](LICENSE)
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/hero-dark.webp">
