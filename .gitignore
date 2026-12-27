@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+# Garmin keys and personal data never enter Git
+*garmin-key*
+*personal-api-key*
+/private/
+__pycache__/
+.DS_Store
