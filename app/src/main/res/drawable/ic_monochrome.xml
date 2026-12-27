@@ -1,5 +1,6 @@
+<!-- Android tints this with the phone's theme. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M26,68 C34,68 34,42 44,42 C56,42 58,62 72,62" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" />
-    <path android:pathData="M74,55a7,7 0 1,0 0.01,0z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M54,33 H61 A14,14 0 0 1 75,47 V61 A14,14 0 0 1 61,75 H47 A14,14 0 0 1 33,61 V47" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round" />
+    <path android:pathData="M51,45 H57 A6,6 0 0 1 63,51 V57 A6,6 0 0 1 57,63 H51 A6,6 0 0 1 45,57 V51 A6,6 0 0 1 51,45 Z" android:fillColor="#FFFFFF" />
 </vector>
