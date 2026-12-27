@@ -29,10 +29,10 @@
 
 <p align="center"><img src="docs/images/ar/phones.webp" width="860" alt="ثلاث شاشات رئيسية لجوال عليها ودجتات BodyTiles، بالثيم الفاتح والداكن"></p>
 
-<table>
+<table dir="rtl">
 <tr>
-<td width="50%" valign="top"><h3>الجهاز اللوحي</h3>تتسع الصفحة إلى أربعة أعمدة، وتستغل الودجتات المساحة برسوم أكبر.<br><br><img src="docs/images/ar/tablet.webp" alt="صفحة اليوم على جهاز لوحي بأربعة أعمدة"></td>
-<td width="50%" valign="top"><h3>شاشة القفل</h3>إن كان جهازك يتيح ودجتات شاشة القفل، فستجد BodyTiles في قائمتها. وكل من يمسك الجهاز يرى تلك القراءات.<br><br><img src="docs/images/ar/lock.webp" alt="رسم توضيحي لودجتات BodyTiles على شاشة قفل جهاز لوحي"></td>
+<td width="50%" valign="top" dir="rtl"><h3 dir="rtl">الجهاز اللوحي</h3><p dir="rtl">تتسع الصفحة إلى أربعة أعمدة، وتستغل الودجتات المساحة برسوم أكبر.</p><img src="docs/images/ar/tablet.webp" alt="صفحة اليوم على جهاز لوحي بأربعة أعمدة"></td>
+<td width="50%" valign="top" dir="rtl"><h3 dir="rtl">شاشة القفل</h3><p dir="rtl">إن كان جهازك يتيح ودجتات شاشة القفل، فستجد BodyTiles في قائمتها. وكل من يمسك الجهاز يرى تلك القراءات.</p><img src="docs/images/ar/lock.webp" alt="رسم توضيحي لودجتات BodyTiles على شاشة قفل جهاز لوحي"></td>
 </tr>
 </table>
 
@@ -41,7 +41,7 @@
 
 ## داخل التطبيق
 
-<table>
+<table dir="rtl">
 <tr>
 <td width="20%" align="center"><img src="docs/images/ar/today.png" alt="صفحة اليوم"><br><sub><b>اليوم</b></sub></td>
 <td width="20%" align="center"><img src="docs/images/ar/workout.png" alt="صفحة التمرين"><br><sub><b>التمرين</b></sub></td>
@@ -61,7 +61,7 @@
 - **تصاميم تشاركها.** يُصدَّر التصميم ملف JSON فيه التخطيط والألوان وما كتبته من نصوص، وليس فيه قراءات ولا مفاتيح.
 - **أربع لغات.** العربية والإنجليزية والصينية المبسطة واليابانية، بالوحدات المترية أو الإمبراطورية.
 
-<details>
+<details dir="rtl">
 <summary><b>كل القراءات</b></summary>
 
 <br>
@@ -83,9 +83,9 @@
 ## طريق بياناتك
 
 ```mermaid
-flowchart LR
+flowchart RL
   W("ساعتك") --> G("Garmin Connect")
-  G -- "بمفتاحك" --> B("BodyTiles في جهازك")
+  G -- "بمفتاحك" --> B("تطبيق BodyTiles")
   B --> H("الودجتات")
   B --> P("صفحتك")
   style B fill:#B45309,stroke:#B45309,color:#fff
