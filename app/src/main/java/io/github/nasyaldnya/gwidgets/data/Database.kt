@@ -44,7 +44,9 @@ interface AppDao {
     @Upsert suspend fun saveDesign(row: DesignRow)
     @Query("DELETE FROM designs WHERE id = :id") suspend fun deleteDesign(id: String)
 
-    @Query("SELECT * FROM instances") fun instances(): Flow<List<InstanceRow>>
+    @Query("DELETE FROM designs") suspend fun clearDesigns()
+    @Query("DELETE FROM drafts") suspend fun clearDrafts()
+
     @Query("SELECT * FROM instances") suspend fun instanceList(): List<InstanceRow>
     @Query("SELECT * FROM instances WHERE widgetId = :id") suspend fun instance(id: Int): InstanceRow?
     @Upsert suspend fun saveInstance(row: InstanceRow)

@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
@@ -97,7 +98,12 @@ class GarminClient(
                 code == 204 || code == 404 || (code in 200..299 && body.isBlank()) -> Reply.Ok(null)
                 code in 200..299 -> Reply.Ok(
                     try {
-                        Json.parseToJsonElement(body).takeUnless { it is JsonNull }
+                        // The parser reads bare words as text, so an HTML error page would pass without this check.
+                        when (val json = Json.parseToJsonElement(body)) {
+                            is JsonNull -> null
+                            is JsonPrimitive -> throw GarminException.Server(code)
+                            else -> json
+                        }
                     } catch (_: IllegalArgumentException) {
                         throw GarminException.Server(code)
                     },

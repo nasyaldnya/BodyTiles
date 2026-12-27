@@ -68,6 +68,6 @@ object Cards {
         }
         val columns = elements.maxOf { it.x + it.w }
         val rows = elements.maxOf { it.y + it.h }.coerceAtLeast(4)
-        return WidgetDesign(name = name, grid = Grid(columns, rows), theme = Theme(light = palette.light, dark = palette.dark), backdrop = backdrop, showHeader = backdrop?.type != BackdropType.CONTOUR, elements = elements)
+        return WidgetDesign(name = name, grid = Grid(columns, rows), theme = Theme(light = palette.light, dark = palette.dark), backdrop = backdrop, elements = elements)
     }
 }

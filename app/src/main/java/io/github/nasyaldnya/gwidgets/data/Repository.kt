@@ -1,0 +1,180 @@
+package io.github.nasyaldnya.gwidgets.data
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import io.github.nasyaldnya.gwidgets.app
+import io.github.nasyaldnya.gwidgets.design.CardSize
+import io.github.nasyaldnya.gwidgets.design.Cards
+import io.github.nasyaldnya.gwidgets.design.DesignCodec
+import io.github.nasyaldnya.gwidgets.design.DesignException
+import io.github.nasyaldnya.gwidgets.design.Palettes
+import io.github.nasyaldnya.gwidgets.design.WidgetDesign
+import io.github.nasyaldnya.gwidgets.metrics.Metrics
+import io.github.nasyaldnya.gwidgets.metrics.Reading
+import io.github.nasyaldnya.gwidgets.metrics.Source
+import io.github.nasyaldnya.gwidgets.widget.WidgetProvider
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.util.UUID
+
+data class SavedDesign(val id: String, val design: WidgetDesign)
+data class Card(val id: String, val size: CardSize, val metricId: String?, val design: WidgetDesign?)
+
+/** What the editor is changing. Drafts are stored under [key]. */
+sealed class EditTarget(val key: String) {
+    data class Library(val id: String) : EditTarget("design:$id")
+    data class Installed(val widgetId: Int) : EditTarget("widget:$widgetId")
+}
+
+class Repository(private val context: Context, private val dao: AppDao, private val settings: Settings, private val engine: SyncEngine) {
+    private val lenient = Json { ignoreUnknownKeys = true }
+
+    // region readings
+
+    val readings: Flow<Map<String, Reading>> = combine(dao.readings(), settings.state) { rows, state ->
+        if (state.mode == Mode.DEMO) DemoSource.readings(System.currentTimeMillis()) else decode(rows)
+    }
+
+    suspend fun currentReadings(): Map<String, Reading> =
+        if (settings.now.mode == Mode.DEMO) DemoSource.readings(System.currentTimeMillis()) else decode(dao.readingList())
+
+    private fun decode(rows: List<ReadingRow>) = rows.mapNotNull { row ->
+        runCatching { row.metricId to lenient.decodeFromString(Reading.serializer(), row.json) }.getOrNull()
+    }.toMap()
+
+    /** Background rounds fetch only what installed widgets show. The open app also fetches its dashboard. */
+    suspend fun sync(manual: Boolean, includeApp: Boolean, extra: Set<Source> = emptySet()): SyncResult {
+        val wanted = widgetSources() + extra + if (includeApp) cardSources() else emptySet()
+        val result = engine.sync(wanted, manual)
+        if (result == SyncResult.Failed(SyncError.KEY_REJECTED)) refreshSchedule()
+        context.app.widgets.updateAll()
+        return result
+    }
+
+    private suspend fun widgetSources(): Set<Source> = installedIds().toSet().let { live ->
+        dao.instanceList().filter { it.widgetId in live }.mapNotNull { design(it.json) }.flatMap { it.metricIds }.sources()
+    }
+
+    private suspend fun cardSources(): Set<Source> = cardsNow().flatMap { card ->
+        val metric = Metrics[card.metricId]
+        card.design?.metricIds ?: metric?.let { Cards.design(it, card.size, " ", Palettes.graphite).metricIds }.orEmpty()
+    }.sources()
+
+    private fun Iterable<String>.sources(): Set<Source> = mapNotNull { Metrics[it]?.source }.toSet()
+
+    suspend fun connect(apiKey: String, expiry: LocalDate?) {
+        engine.connect(apiKey, UUID.randomUUID().toString(), expiry?.toEpochDay())
+        refreshSchedule()
+    }
+
+    suspend fun disconnect(next: Mode) {
+        context.app.scheduler.cancelSync()
+        engine.disconnect(next)
+        refreshSchedule()
+        context.app.widgets.updateAll()
+    }
+
+    suspend fun eraseEverything() {
+        disconnect(Mode.DEMO)
+        dao.clearCards()
+        dao.clearDesigns()
+        dao.clearDrafts()
+        dao.deleteInstances(dao.instanceList().map { it.widgetId })
+        settings.update { it.copy(onboarded = false, language = null, theme = AppTheme.SYSTEM, palette = "graphite") }
+        context.app.widgets.updateAll()
+    }
+
+    suspend fun refreshSchedule() {
+        val state = settings.now
+        val active = state.mode == Mode.GARMIN && state.error != SyncError.KEY_REJECTED && installedIds().isNotEmpty()
+        context.app.scheduler.schedule(active, state.keyExpiryDay?.takeIf { state.mode == Mode.GARMIN })
+    }
+
+    // endregion
+    // region designs
+
+    val designs: Flow<List<SavedDesign>> = dao.designs().map { rows -> rows.mapNotNull { row -> design(row.json)?.let { SavedDesign(row.id, it) } } }
+
+    suspend fun saveDesign(design: WidgetDesign, id: String = UUID.randomUUID().toString()): String {
+        dao.saveDesign(DesignRow(id, DesignCodec.encode(design), System.currentTimeMillis()))
+        return id
+    }
+
+    suspend fun deleteDesign(id: String) {
+        dao.deleteDesign(id)
+        dao.deleteDraft(EditTarget.Library(id).key)
+    }
+
+    suspend fun load(target: EditTarget): WidgetDesign? = when (target) {
+        is EditTarget.Library -> dao.design(target.id)?.let { design(it.json) }
+        is EditTarget.Installed -> dao.instance(target.widgetId)?.let { design(it.json) }
+    }
+
+    suspend fun save(target: EditTarget, design: WidgetDesign) {
+        when (target) {
+            is EditTarget.Library -> saveDesign(design, target.id)
+            is EditTarget.Installed -> install(target.widgetId, design)
+        }
+        dao.deleteDraft(target.key)
+    }
+
+    suspend fun draft(target: EditTarget): WidgetDesign? = dao.draft(target.key)?.let { design(it.json) }
+    suspend fun saveDraft(target: EditTarget, design: WidgetDesign) = dao.saveDraft(DraftRow(target.key, DesignCodec.encode(design)))
+    suspend fun discardDraft(target: EditTarget) = dao.deleteDraft(target.key)
+
+    private fun design(json: String): WidgetDesign? = try { DesignCodec.decode(json) } catch (_: DesignException) { null }
+
+    // endregion
+    // region installed widgets
+
+    fun installedIds(): List<Int> = AppWidgetManager.getInstance(context).let { manager ->
+        WidgetProvider.providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
+    }
+
+    suspend fun instance(widgetId: Int): WidgetDesign? = dao.instance(widgetId)?.let { design(it.json) }
+
+    suspend fun install(widgetId: Int, design: WidgetDesign) {
+        val before = widgetSources()
+        dao.saveInstance(InstanceRow(widgetId, DesignCodec.encode(design)))
+        context.app.widgets.update(listOf(widgetId))
+        refreshSchedule()
+        // A colour change needs no request. A metric from a new source does.
+        if ((design.metricIds.sources() - before).isNotEmpty()) context.app.scheduler.syncNow()
+    }
+
+    suspend fun uninstall(ids: List<Int>) {
+        dao.deleteInstances(ids)
+        ids.forEach { dao.deleteDraft(EditTarget.Installed(it).key) }
+        refreshSchedule()
+    }
+
+    // endregion
+    // region dashboard
+
+    /** Until the user changes something, the dashboard follows the built-in arrangement. */
+    val cards: Flow<List<Card>> = dao.cards().map(::toCards)
+    private suspend fun cardsNow(): List<Card> = toCards(dao.cardList())
+
+    private fun toCards(rows: List<CardRow>): List<Card> =
+        if (rows.isEmpty()) Cards.defaults.map { (id, size) -> Card(id, size, id, null) }
+        else rows.filter { it.id != EMPTY }.mapNotNull { row ->
+            val size = CardSize.entries.firstOrNull { it.name == row.size } ?: CardSize.SMALL
+            val design = row.designJson?.let(::design)
+            if (row.metricId == null && design == null) null else Card(row.id, size, row.metricId, design)
+        }
+
+    suspend fun saveCards(cards: List<Card>) = dao.replaceCards(
+        // An intentionally empty dashboard is remembered instead of springing back to the default.
+        if (cards.isEmpty()) listOf(CardRow(EMPTY, 0, CardSize.SMALL.name, null, null))
+        else cards.mapIndexed { i, c -> CardRow(c.id, i, c.size.name, c.metricId, c.design?.let(DesignCodec::encode)) },
+    )
+
+    suspend fun resetCards() = dao.clearCards()
+    // endregion
+
+    private companion object { const val EMPTY = "empty" }
+}

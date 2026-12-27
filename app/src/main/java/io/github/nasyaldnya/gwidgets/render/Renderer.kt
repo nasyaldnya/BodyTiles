@@ -64,7 +64,8 @@ data class RenderRequest(
     val notice: String? = null,
 )
 
-class Rendered(val bitmap: Bitmap, val description: String, val bounds: Map<String, RectF>)
+/** [content] and the cell pitch let the editor translate a finger position into grid cells. */
+class Rendered(val bitmap: Bitmap, val description: String, val bounds: Map<String, RectF>, val content: RectF, val pitchX: Float, val pitchY: Float)
 
 /**
  * Draws a design. The editor, the dashboard and installed widgets all call this one function,
@@ -97,6 +98,8 @@ class Renderer(private val context: Context) {
         val lead: Element? = q.design.elements.singleOrNull()
             ?.takeIf { q.design.showHeader && it.showLabel && it.type != ElementType.TEXT && it.type != ElementType.WORKOUT && Metrics[it.metric] != null }
         val bounds = mutableMapOf<String, RectF>()
+        var pitchX = 1f
+        var pitchY = 1f
 
         fun run(bitmap: Bitmap): Rendered {
             val clip = Path().apply { addRoundRect(card, q.radius, q.radius, Path.Direction.CW) }
@@ -110,7 +113,7 @@ class Renderer(private val context: Context) {
             if (q.design.showHeader) content.top += drawHeader(content)
             drawElements(content)
             canvas.restore()
-            return Rendered(bitmap, spoken.distinct().joinToString(". "), bounds)
+            return Rendered(bitmap, spoken.distinct().joinToString(". "), bounds, content, pitchX, pitchY)
         }
 
         // region card
@@ -269,6 +272,8 @@ class Renderer(private val context: Context) {
             // Finer grids have more gutters, so each one is narrower and elements add their own margin.
             val cw = (area.width() - gap * (grid.columns - 1)) / grid.columns
             val ch = (area.height() - gap * (grid.rows - 1)) / grid.rows
+            pitchX = cw + gap
+            pitchY = ch + gap
             for (e in q.design.elements) {
                 val box = RectF(
                     area.left + e.x * (cw + gap), area.top + e.y * (ch + gap),
@@ -667,7 +672,7 @@ class Renderer(private val context: Context) {
             if (axis) {
                 val y = box.bottom - labelSize * 0.25f
                 val p = text(labelSize * 0.86f, 400, muted)
-                if (history) dayLabels(series.size, p, y, ::x)
+                if (history) dayLabels(series.size, p, y, r, ::x)
                 else for (hour in listOf(0, 6, 12, 18)) {
                     val at = field.left + field.width() * hour / 24f
                     p.textAlign = if (hour == 0) Paint.Align.LEFT else Paint.Align.CENTER
@@ -710,14 +715,15 @@ class Renderer(private val context: Context) {
                 canvas.drawLine(field.left, bottom - height(goal), field.right, bottom - height(goal), paint)
                 paint.pathEffect = null
             }
-            if (axis && isHistory(m)) dayLabels(series.size, text(labelSize * 0.86f, 400, muted), box.bottom - labelSize * 0.25f) { field.left + pitch * (it + 0.5f) }
+            if (axis && isHistory(m)) dayLabels(series.size, text(labelSize * 0.86f, 400, muted), box.bottom - labelSize * 0.25f, r) { field.left + pitch * (it + 0.5f) }
         }
 
-        fun dayLabels(count: Int, p: TextPaint, y: Float, x: (Int) -> Float) {
+        fun dayLabels(count: Int, p: TextPaint, y: Float, r: Reading?, x: (Int) -> Float) {
+            val end = runCatching { LocalDate.parse(r?.day) }.getOrDefault(today)
             p.textAlign = Paint.Align.CENTER
             val step = if (count <= 7) 1 else 7
             for (i in count - 1 downTo 0 step step) {
-                val date = today.minusDays(count - 1L - i)
+                val date = end.minusDays(count - 1L - i)
                 val label = if (count <= 7) f.weekday(date) else f.date(date, "d/M")
                 if (i == count - 1) { p.color = foreground } else p.color = muted
                 val half = p.measureText(label) / 2

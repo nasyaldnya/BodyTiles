@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A container for one drawn image, plus a separate refresh target on the side the language puts it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:theme="@style/Theme.GWidgets.Widget">
+
+    <ImageView
+        android:id="@+id/image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackground"
+        android:contentDescription="@string/open_app"
+        android:scaleType="fitXY" />
+
+    <ImageView
+        android:id="@+id/refresh_left"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|left"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/refresh"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/refresh_right"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|right"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/refresh"
+        android:visibility="gone" />
+</FrameLayout>

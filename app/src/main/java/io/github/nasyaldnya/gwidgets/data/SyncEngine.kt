@@ -59,15 +59,15 @@ class SyncEngine(
             val state = settings.now
             if (state.mode != Mode.GARMIN || needed.isEmpty() || state.error == SyncError.KEY_REJECTED) return@withLock SyncResult.Skipped
             if (now() < state.blockedUntil) return@withLock SyncResult.Failed(SyncError.LIMITED)
-            if (manual && now() - state.lastAttempt in 0 until SyncRules.MANUAL_GAP && state.error == null) return@withLock SyncResult.Skipped
-            if (state.lastSuccess > asked) return@withLock SyncResult.Skipped
+            // Tapping repeatedly must not repeat every request, but a reading never fetched is still allowed.
+            val force = manual && now() - state.lastAttempt !in 0 until SyncRules.MANUAL_GAP
             val session = credentials.read()?.session ?: return@withLock SyncResult.Skipped
             settings.update { it.copy(lastAttempt = now()) }
-            run(needed, manual, session)
+            run(needed, force, session, asked)
         }
     }
 
-    private suspend fun run(needed: Set<Source>, manual: Boolean, session: String): SyncResult {
+    private suspend fun run(needed: Set<Source>, manual: Boolean, session: String, asked: Long): SyncResult {
         val today = Instant.ofEpochMilli(now()).atZone(zone()).toLocalDate()
         val rows = dao.sources().associateBy { it.source }
         var partial: SyncError? = null
@@ -76,6 +76,11 @@ class SyncEngine(
             val order = listOf(Source.SUMMARY) + (needed - Source.SUMMARY).sortedBy { it.ordinal }
             for (source in order) {
                 val row = rows[source.name]
+                if (row != null && !row.failed && row.lastSuccess > asked) {
+                    // The round we waited for already fetched this.
+                    if (source == Source.SUMMARY) watchSync = row.seenSync
+                    continue
+                }
                 if (source != Source.SUMMARY && !SyncRules.isDue(source, row, watchSync, today, now(), manual)) continue
                 try {
                     val json = client.get(parser.path(source, today))
@@ -105,6 +110,7 @@ class SyncEngine(
             return SyncResult.Skipped
         }
         partial?.let { return fail(session, it) }
+        if (credentials.read()?.session != session) return SyncResult.Skipped
         settings.update { it.copy(lastSuccess = now(), error = null) }
         return SyncResult.Done
     }

@@ -1,0 +1,363 @@
+package io.github.nasyaldnya.gwidgets.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.nasyaldnya.gwidgets.R
+import io.github.nasyaldnya.gwidgets.data.Card
+import io.github.nasyaldnya.gwidgets.data.Mode
+import io.github.nasyaldnya.gwidgets.data.SettingsState
+import io.github.nasyaldnya.gwidgets.data.SyncError
+import io.github.nasyaldnya.gwidgets.design.CardSize
+import io.github.nasyaldnya.gwidgets.design.Cards
+import io.github.nasyaldnya.gwidgets.design.WidgetDesign
+import io.github.nasyaldnya.gwidgets.metrics.Formatter
+import io.github.nasyaldnya.gwidgets.metrics.Metrics
+import io.github.nasyaldnya.gwidgets.metrics.Shown
+import io.github.nasyaldnya.gwidgets.metrics.show
+import io.github.nasyaldnya.gwidgets.render.Glyph
+import io.github.nasyaldnya.gwidgets.render.Renderer
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Everything the user cares about, in the order they chose. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
+    val stored by model.cards.collectAsStateWithLifecycle()
+    val syncing by model.syncing.collectAsStateWithLifecycle()
+    var arranging by rememberSaveable { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    // A local copy keeps dragging smooth; it is written back once per gesture.
+    var cards by remember { mutableStateOf(stored.orEmpty()) }
+    LaunchedEffect(stored) { stored?.let { cards = it } }
+    fun commit(next: List<Card>) {
+        cards = next
+        model.saveCards(next)
+    }
+
+    val grid = rememberLazyGridState()
+    val haptics = LocalHapticFeedback.current
+    var dragged by remember { mutableStateOf<String?>(null) }
+    var center by remember { mutableStateOf(Offset.Zero) }
+    var edge by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(edge) {
+        while (edge != 0f) {
+            grid.scrollBy(edge)
+            androidx.compose.runtime.withFrameNanos { }
+        }
+    }
+    BackHandler(arranging) { arranging = false }
+
+    PullToRefreshBox(syncing, onRefresh = { model.sync(manual = true) }, Modifier.fillMaxSize()) {
+        val insets = WindowInsets.safeDrawing.asPaddingValues()
+        LazyVerticalGrid(
+            GridCells.Fixed(2),
+            Modifier.fillMaxSize().then(
+                if (!arranging) Modifier else Modifier.pointerInput(Unit) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { at ->
+                            val scroll = grid.layoutInfo.viewportStartOffset
+                            grid.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                                item.key is String && item.key != HEADER && item.key != FOOTER && androidx.compose.ui.geometry.Rect(item.offset.toOffset(), item.size.toSize()).contains(at + Offset(0f, scroll.toFloat()))
+                            }?.let {
+                                dragged = it.key as String
+                                center = at + Offset(0f, scroll.toFloat())
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        },
+                        onDrag = { change, amount ->
+                            val key = dragged ?: return@detectDragGesturesAfterLongPress
+                            change.consume()
+                            center += amount
+                            val height = grid.layoutInfo.viewportSize.height
+                            edge = when {
+                                change.position.y < height * 0.12f -> -14f
+                                change.position.y > height * 0.85f -> 14f
+                                else -> 0f
+                            }
+                            val over = grid.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                                item.key != key && item.key != HEADER && item.key != FOOTER && androidx.compose.ui.geometry.Rect(item.offset.toOffset(), item.size.toSize()).deflate(item.size.width * 0.12f).contains(center)
+                            }
+                            if (over != null) {
+                                val from = cards.indexOfFirst { it.id == key }
+                                val to = cards.indexOfFirst { it.id == over.key }
+                                if (from >= 0 && to >= 0) {
+                                    cards = cards.toMutableList().apply { add(to, removeAt(from)) }
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                        },
+                        onDragEnd = { dragged = null; edge = 0f; model.saveCards(cards) },
+                        onDragCancel = { dragged = null; edge = 0f; model.saveCards(cards) },
+                    )
+                },
+            ),
+            state = grid,
+            contentPadding = PaddingValues(16.dp, insets.calculateTopPadding() + 12.dp, 16.dp, insets.calculateBottomPadding() + 104.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(HEADER, span = { GridItemSpan(2) }) { Header(state, arranging, nav, onArrange = { arranging = !arranging }) }
+            itemsIndexed(cards, key = { _, c -> c.id }, span = { _, c -> GridItemSpan(if (c.size.full) 2 else 1) }) { index, card ->
+                val lifted = card.id == dragged
+                CardView(
+                    card,
+                    Modifier.animateItem().zIndex(if (lifted) 1f else 0f).graphicsLayer {
+                        val scale = if (lifted) 1.04f else if (arranging) 0.97f else 1f
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = if (lifted) 0.88f else 1f
+                    },
+                    arranging = arranging,
+                    onOpen = { openCard(card, nav) },
+                    onHold = {
+                        arranging = true
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                    onRemove = { commit(cards - card) },
+                    onResize = {
+                        val next = CardSize.entries[(card.size.ordinal + 1) % CardSize.entries.size]
+                        commit(cards.map { if (it.id == card.id) it.copy(size = next) else it })
+                    },
+                    onMove = { step ->
+                        val to = index + step
+                        if (to in cards.indices) commit(cards.toMutableList().apply { add(to, removeAt(index)) })
+                    },
+                )
+            }
+            item(FOOTER, span = { GridItemSpan(2) }) {
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (cards.isEmpty() && stored != null) Text(stringResource(R.string.empty_dashboard), color = LocalInk.current.muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(24.dp))
+                    if (arranging || cards.isEmpty()) {
+                        PrimaryButton(stringResource(R.string.add_card), glyph = Glyph.ADD) { adding = true }
+                        QuietButton(stringResource(R.string.reset_layout), glyph = Glyph.UNDO) { model.resetCards() }
+                    } else QuietButton(stringResource(R.string.arrange), glyph = Glyph.EDIT) { arranging = true }
+                }
+            }
+        }
+    }
+
+    if (adding) {
+        ModalBottomSheet(onDismissRequest = { adding = false }, containerColor = LocalInk.current.screen) {
+            AddCards(cards, model) { card ->
+                commit(cards + card)
+                adding = false
+            }
+        }
+    }
+}
+
+private const val HEADER = "#header"
+private const val FOOTER = "#footer"
+
+private fun openCard(card: Card, nav: Navigator) {
+    val metric = card.metricId ?: card.design?.metricIds?.firstOrNull() ?: return
+    nav.open(if (metric.startsWith("workout.")) Routes.WORKOUTS else Routes.metric(Cards.historyOf.entries.firstOrNull { it.value == metric }?.key ?: metric))
+}
+
+@Composable
+private fun Header(state: SettingsState, arranging: Boolean, nav: Navigator, onArrange: () -> Unit) {
+    val ink = LocalInk.current
+    val live = LocalLive.current
+    val context = LocalContext.current
+    val f = remember(context) { Formatter(context) }
+    val today = Instant.ofEpochMilli(live.now).atZone(ZoneId.systemDefault()).toLocalDate()
+    fun verdict(id: String) = (show(id, live.readings[id], live.now, today, f) as? Shown.Value)?.takeIf { it.dateLabel == null }?.let { f.verdict(Metrics[id]!!, it.reading) }
+    val sleep = verdict("sleep.score")
+    val energy = verdict("bodyBattery.latest")
+    val headline = when {
+        sleep != null && energy != null -> stringResource(R.string.headline, sleep, energy.lowercase())
+        sleep != null -> stringResource(R.string.headline_sleep, sleep)
+        energy != null -> stringResource(R.string.headline_energy, energy)
+        else -> stringResource(R.string.headline_none)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(f.date(today, "EEEE d MMMM"), Modifier.weight(1f), color = ink.muted, style = MaterialTheme.typography.titleSmall)
+            if (arranging) PrimaryButton(stringResource(R.string.done), glyph = Glyph.CHECK, onClick = onArrange)
+        }
+        if (arranging) {
+            Text(stringResource(R.string.arrange), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.arrange_hint), color = ink.muted, style = MaterialTheme.typography.bodyMedium)
+            return@Column
+        }
+        Text(headline, style = MaterialTheme.typography.headlineMedium)
+        StatusLine(state, f, nav)
+    }
+}
+
+@Composable
+private fun StatusLine(state: SettingsState, f: Formatter, nav: Navigator) {
+    val ink = LocalInk.current
+    val live = LocalLive.current
+    val zone = ZoneId.systemDefault()
+    val today = Instant.ofEpochMilli(live.now).atZone(zone).toLocalDate()
+    val expired = state.mode == Mode.GARMIN && state.keyExpiryDay?.let { it < today.toEpochDay() } == true
+    val soon = state.mode == Mode.GARMIN && state.keyExpiryDay?.let { it - today.toEpochDay() in 0..7 } == true
+    val synced = live.readings.values.mapNotNull { it.syncedAt }.maxOrNull()
+    val text = when {
+        state.mode == Mode.DEMO -> stringResource(R.string.sync_demo)
+        state.mode == Mode.OFF -> stringResource(R.string.sync_off)
+        state.error == SyncError.KEY_REJECTED -> stringResource(if (expired) R.string.key_expired else R.string.err_rejected)
+        state.error == SyncError.OFFLINE -> stringResource(R.string.err_offline)
+        state.error == SyncError.LIMITED -> stringResource(R.string.err_limited)
+        state.error == SyncError.SERVER -> stringResource(R.string.err_server)
+        soon -> stringResource(R.string.reminder_title)
+        synced == null -> stringResource(R.string.sync_waiting)
+        else -> {
+            val at = Instant.ofEpochMilli(synced).atZone(zone)
+            val time = f.clock(at.toLocalDateTime())
+            stringResource(R.string.sync_watch, if (at.toLocalDate() == today) time else "${f.day(at.toLocalDate().toString(), today)} $time")
+        }
+    }
+    Text(text, color = ink.muted, style = MaterialTheme.typography.bodyMedium)
+    val action = when {
+        state.mode != Mode.GARMIN -> R.string.connect
+        state.error == SyncError.KEY_REJECTED || soon -> R.string.new_key
+        else -> null
+    }
+    if (action != null) QuietButton(stringResource(action), Modifier.padding(top = 4.dp), glyph = Glyph.KEY) { nav.open(Routes.CONNECT) }
+}
+
+/** The design a card draws: the user's own, or the best automatic one in the app's material. */
+@Composable
+fun cardDesign(card: Card): WidgetDesign? {
+    val context = LocalContext.current
+    card.design?.let { return it }
+    val metric = Metrics[card.metricId] ?: return null
+    val id = LocalPaletteId.current
+    return remember(card.metricId, card.size, id, context) { Cards.design(metric, card.size, context.getString(metric.shortName), palette(id).lifted()) }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CardView(card: Card, modifier: Modifier, arranging: Boolean, onOpen: () -> Unit, onHold: () -> Unit, onRemove: () -> Unit, onResize: () -> Unit, onMove: (Int) -> Unit) {
+    val design = cardDesign(card) ?: return
+    val remove = stringResource(R.string.remove)
+    val resize = stringResource(R.string.resize)
+    val up = stringResource(R.string.move_up)
+    val down = stringResource(R.string.move_down)
+    val arrange = stringResource(R.string.arrange)
+    Box(modifier.fillMaxWidth().aspectRatio(card.size.aspect)) {
+        DesignImage(
+            design,
+            Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))
+                .then(if (arranging) Modifier else Modifier.combinedClickable(onLongClickLabel = arrange, onLongClick = onHold, onClick = onOpen))
+                .semantics {
+                    // Dragging has a full equivalent for screen readers and switches.
+                    if (arranging) customActions = listOf(
+                        CustomAccessibilityAction(up) { onMove(-1); true }, CustomAccessibilityAction(down) { onMove(1); true },
+                        CustomAccessibilityAction(resize) { onResize(); true }, CustomAccessibilityAction(remove) { onRemove(); true },
+                    )
+                },
+        )
+        AnimatedVisibility(arranging, Modifier.align(Alignment.BottomStart)) { CornerButton(Glyph.CLOSE, remove, onRemove) }
+        AnimatedVisibility(arranging, Modifier.align(Alignment.BottomEnd)) { CornerButton(if (card.size == CardSize.LARGE) Glyph.SHRINK else Glyph.RESIZE, resize, onResize) }
+    }
+}
+
+@Composable
+private fun CornerButton(glyph: Glyph, label: String, onClick: () -> Unit) {
+    val ink = LocalInk.current
+    Box(Modifier.size(52.dp).clickable(onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(ink.accent), contentAlignment = Alignment.Center) { GlyphIcon(glyph, size = 18.dp, tint = ink.onAccent, description = label) }
+    }
+}
+
+@Composable
+private fun AddCards(cards: List<Card>, model: AppModel, onAdd: (Card) -> Unit) {
+    val designs by model.designs.collectAsStateWithLifecycle()
+    val left = Cards.offered.filter { metric -> cards.none { it.metricId == metric.id } }
+    val ink = LocalInk.current
+    LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding(), contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        item { Text(stringResource(R.string.add_card), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp)) }
+        if (left.isEmpty()) item { Text(stringResource(R.string.all_added), color = ink.muted) }
+        items(left, key = { it.id }) { metric ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
+                    onAdd(Card(metric.id, Cards.defaults.firstOrNull { it.first == metric.id }?.second ?: CardSize.SMALL, metric.id, null))
+                }.heightIn(min = 56.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                GlyphIcon(Renderer.glyph(metric), tint = ink.family(metric.family.role))
+                Text(stringResource(metric.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                GlyphIcon(Glyph.ADD, size = 20.dp, tint = ink.muted)
+            }
+        }
+        if (designs.isNotEmpty()) item { Text(stringResource(R.string.my_designs), style = MaterialTheme.typography.titleSmall, color = ink.muted, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+        items(designs, key = { it.id }) { saved ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { model.addDesignCard(saved.design) }.heightIn(min = 56.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                GlyphIcon(Glyph.PALETTE, tint = ink.accent)
+                Text(saved.design.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                GlyphIcon(Glyph.ADD, size = 20.dp, tint = ink.muted)
+            }
+        }
+    }
+}
+
+fun today(now: Long): LocalDate = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()

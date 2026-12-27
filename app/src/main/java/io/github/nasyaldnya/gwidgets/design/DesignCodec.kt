@@ -26,6 +26,8 @@ object DesignCodec {
 
     fun decode(text: String): WidgetDesign {
         if (text.toByteArray().size > MAX_BYTES) throw DesignException(DesignProblem.TOO_LARGE)
+        // The JSON parser recurses, so nesting is bounded before it runs. A real design is four levels deep.
+        if (nesting(text) > MAX_DEPTH) throw DesignException(DesignProblem.DAMAGED)
         val design = try {
             val root = Json.parseToJsonElement(text) as? JsonObject ?: throw DesignException(DesignProblem.DAMAGED)
             val version = root["schemaVersion"]?.jsonPrimitive?.intOrNull ?: throw DesignException(DesignProblem.DAMAGED)
@@ -64,6 +66,17 @@ object DesignCodec {
         return if (overlaps) DesignProblem.OVERLAP else null
     }
 
+    private fun nesting(text: String): Int {
+        var depth = 0
+        var deepest = 0
+        for (c in text) when (c) {
+            '{', '[' -> deepest = maxOf(deepest, ++depth)
+            '}', ']' -> depth--
+        }
+        return deepest
+    }
+
+    private const val MAX_DEPTH = 32
     private val HEX = Regex("#[0-9A-Fa-f]{6}")
 }
 

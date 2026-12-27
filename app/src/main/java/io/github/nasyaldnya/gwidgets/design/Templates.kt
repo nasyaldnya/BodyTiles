@@ -48,14 +48,14 @@ object Templates {
         Template(
             "workout", R.string.t_workout, 4, 2,
             WidgetDesign(
-                name = "workout", grid = Grid(4, 4), theme = theme(Palettes.sand),
-                elements = listOf(e("a", ElementType.WORKOUT, "workout.latest", 0, 0, 4, 4)),
+                name = "workout", grid = Grid(8, 4), theme = theme(Palettes.sand),
+                elements = listOf(e("a", ElementType.WORKOUT, "workout.latest", 0, 0, 8, 4)),
             ),
         ),
         Template(
             "contour", R.string.t_contour, 2, 2,
             WidgetDesign(
-                name = "contour", grid = Grid(4, 4), theme = theme(Palettes.sand), showHeader = false,
+                name = "contour", grid = Grid(4, 4), theme = theme(Palettes.sand),
                 backdrop = Backdrop(BackdropType.CONTOUR, "steps.today"),
                 elements = listOf(e("a", ElementType.VALUE, "steps.today", 0, 0, 4, 4)),
             ),
