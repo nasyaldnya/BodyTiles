@@ -25,4 +25,6 @@ The app has not been tried with a real Garmin account yet; the connection was te
 
 [Privacy](PRIVACY.md) · [Building and contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
+The code is licensed under [Apache-2.0](LICENSE).
+
 This is an independent project, not affiliated with or endorsed by Garmin. Garmin is a trademark of its owner. Readings are for information and are not a medical diagnosis.
