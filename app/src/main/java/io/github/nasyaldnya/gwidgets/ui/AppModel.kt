@@ -44,12 +44,24 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     val syncing = MutableStateFlow(false)
 
     fun sync(manual: Boolean, extra: Set<Source> = emptySet()) {
-        if (settings.now.mode != Mode.GARMIN || syncing.value) return
+        if (settings.now.mode != Mode.GARMIN) return
+        // A request made during a round (a new key, a new card) runs right after it.
+        waiting = ((waiting?.first ?: false) || manual) to (waiting?.second.orEmpty() + extra)
+        if (syncing.value) return
+        syncing.value = true
         viewModelScope.launch {
-            syncing.value = true
-            try { repository.sync(manual, includeApp = true, extra) } finally { syncing.value = false }
+            try {
+                while (true) {
+                    val (force, sources) = waiting ?: break
+                    waiting = null
+                    repository.sync(force, includeApp = true, sources)
+                }
+            } finally { syncing.value = false }
         }
     }
+
+    /** Main thread only. */
+    private var waiting: Pair<Boolean, Set<Source>>? = null
 
     /** Opening the app repeatedly within a few minutes costs nothing. */
     fun opened() {
@@ -101,9 +113,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun useDemo() = settings.update { it.copy(onboarded = true, mode = Mode.DEMO) }
-    fun disconnect() = viewModelScope.launch { repository.disconnect(Mode.OFF) }
-    fun showDemo() = viewModelScope.launch { repository.disconnect(Mode.DEMO) }
-    fun erase(done: () -> Unit) = viewModelScope.launch { repository.eraseEverything(); done() }
+    // These outlive the screen: stopping halfway could leave readings behind without their key.
+    fun disconnect() = app.scope.launch { repository.disconnect(Mode.OFF) }
+    fun showDemo() = app.scope.launch { repository.disconnect(Mode.DEMO) }
+    fun erase(done: () -> Unit) = viewModelScope.launch { app.scope.launch { repository.eraseEverything() }.join(); done() }
     fun redrawWidgets() = app.scope.launch { app.widgets.updateAll() }
     // endregion
 }

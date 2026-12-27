@@ -32,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -147,7 +148,7 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
     }
 
     opened?.let { saved ->
-        ModalBottomSheet(onDismissRequest = { opened = null }, containerColor = ink.screen) { DesignActions(saved, model, nav) { opened = null } }
+        ModalBottomSheet(onDismissRequest = { opened = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = ink.screen) { DesignActions(saved, model, nav) { opened = null } }
     }
     incoming?.let { design ->
         AlertDialog(
@@ -182,10 +183,11 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
 
 @Composable
 private fun Tile(design: WidgetDesign, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(26.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.clip(RoundedCornerShape(26.dp)).clickable(onClickLabel = design.name, onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // A hairline keeps a card visible on a screen of its own material.
         DesignImage(design, Modifier.fillMaxWidth().aspectRatio(design.aspect.coerceIn(0.6f, 4f)).border(1.dp, LocalInk.current.muted.copy(alpha = 0.22f), RoundedCornerShape(26.dp)))
-        Text(design.name, Modifier.padding(horizontal = 10.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = LocalInk.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A card with several readings already prints its own name.
+        if (!design.showHeader || design.elements.size == 1) Text(design.name, Modifier.padding(horizontal = 10.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = LocalInk.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

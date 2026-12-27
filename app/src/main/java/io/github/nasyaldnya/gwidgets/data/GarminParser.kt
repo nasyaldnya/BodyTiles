@@ -98,7 +98,7 @@ class GarminParser(private val zone: () -> ZoneId = ZoneId::systemDefault) {
             "sleep.duration" to Reading(value = total, goal = need?.takeIf { it > 0 }?.times(60), day = date),
             "sleep.stages" to Reading(
                 value = total,
-                segments = if (stages.take(2).any { it == null }) emptyList() else stages.map { it ?: 0.0 },
+                segments = if (stages.any { it == null }) emptyList() else stages.filterNotNull(),
                 day = date,
             ),
         )

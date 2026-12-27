@@ -49,6 +49,7 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_large" />
         </receiver>
 
+        <receiver android:name=".widget.RefreshReceiver" android:exported="false" />
         <receiver android:name=".widget.PinReceiver" android:exported="false" />
         <receiver android:name=".work.SystemReceiver" android:exported="false">
             <intent-filter>

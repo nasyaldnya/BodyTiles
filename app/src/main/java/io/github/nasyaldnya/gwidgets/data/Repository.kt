@@ -1,7 +1,5 @@
 package io.github.nasyaldnya.gwidgets.data
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import io.github.nasyaldnya.gwidgets.app
 import io.github.nasyaldnya.gwidgets.design.CardSize
@@ -9,7 +7,9 @@ import io.github.nasyaldnya.gwidgets.design.Cards
 import io.github.nasyaldnya.gwidgets.design.DesignCodec
 import io.github.nasyaldnya.gwidgets.design.DesignException
 import io.github.nasyaldnya.gwidgets.design.Palettes
+import io.github.nasyaldnya.gwidgets.design.Templates
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
+import io.github.nasyaldnya.gwidgets.localized
 import io.github.nasyaldnya.gwidgets.metrics.Metrics
 import io.github.nasyaldnya.gwidgets.metrics.Reading
 import io.github.nasyaldnya.gwidgets.metrics.Source
@@ -50,8 +50,9 @@ class Repository(private val context: Context, private val dao: AppDao, private 
     suspend fun sync(manual: Boolean, includeApp: Boolean, extra: Set<Source> = emptySet()): SyncResult {
         val wanted = widgetSources() + extra + if (includeApp) cardSources() else emptySet()
         val result = engine.sync(wanted, manual)
-        if (result == SyncResult.Failed(SyncError.KEY_REJECTED)) refreshSchedule()
         context.app.widgets.updateAll()
+        // Last, because it cancels the periodic worker this may be running in.
+        if (result == SyncResult.Failed(SyncError.KEY_REJECTED)) refreshSchedule()
         return result
     }
 
@@ -85,13 +86,19 @@ class Repository(private val context: Context, private val dao: AppDao, private 
         dao.clearDrafts()
         dao.deleteInstances(dao.instanceList().map { it.widgetId })
         settings.update { it.copy(onboarded = false, language = null, theme = AppTheme.SYSTEM, palette = "graphite") }
+        // Widgets still on the home screen start over with their first design.
+        WidgetProvider.installed(context).forEach { (id, template) -> installDefault(id, template) }
         context.app.widgets.updateAll()
     }
 
-    suspend fun refreshSchedule() {
+    /** [clockChanged] replaces the midnight redraw, whose delay was measured on the old clock. */
+    suspend fun refreshSchedule(clockChanged: Boolean = false) {
         val state = settings.now
-        val active = state.mode == Mode.GARMIN && state.error != SyncError.KEY_REJECTED && installedIds().isNotEmpty()
-        context.app.scheduler.schedule(active, state.keyExpiryDay?.takeIf { state.mode == Mode.GARMIN })
+        val shown = state.mode == Mode.GARMIN && installedIds().isNotEmpty()
+        context.app.scheduler.schedule(
+            sync = shown && state.error != SyncError.KEY_REJECTED, midnight = shown, clockChanged,
+            state.keyExpiryDay?.takeIf { state.mode == Mode.GARMIN && it != state.remindedDay },
+        )
     }
 
     // endregion
@@ -131,15 +138,24 @@ class Repository(private val context: Context, private val dao: AppDao, private 
     // endregion
     // region installed widgets
 
-    fun installedIds(): List<Int> = AppWidgetManager.getInstance(context).let { manager ->
-        WidgetProvider.providers.flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
-    }
+    fun installedIds(): List<Int> = WidgetProvider.installed(context).keys.toList()
 
     suspend fun instance(widgetId: Int): WidgetDesign? = dao.instance(widgetId)?.let { design(it.json) }
 
     suspend fun install(widgetId: Int, design: WidgetDesign) {
         val before = widgetSources()
         dao.saveInstance(InstanceRow(widgetId, DesignCodec.encode(design)))
+        installed(widgetId, design, before)
+    }
+
+    /** Never replaces a design the user chose, even when both arrive at the same moment. */
+    suspend fun installDefault(widgetId: Int, templateId: String) {
+        val design = Templates[templateId]!!.design(context.localized())
+        val before = widgetSources()
+        if (dao.addInstance(InstanceRow(widgetId, DesignCodec.encode(design))) != -1L) installed(widgetId, design, before)
+    }
+
+    private suspend fun installed(widgetId: Int, design: WidgetDesign, before: Set<Source>) {
         context.app.widgets.update(listOf(widgetId))
         refreshSchedule()
         // A colour change needs no request. A metric from a new source does.

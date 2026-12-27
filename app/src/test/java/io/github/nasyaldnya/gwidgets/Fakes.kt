@@ -8,6 +8,7 @@ import java.util.Base64
 class MemoryStore(private var value: Credentials? = null) : CredentialStore {
     override fun read() = value
     override fun write(value: Credentials) { this.value = value }
+    override fun update(value: Credentials) = (this.value?.session == value.session).also { if (it) this.value = value }
     override fun clear() { value = null }
 }
 

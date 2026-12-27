@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GWidgets design",
+  "description": "Layout and metric names only: never readings, keys or device ids. The app also refuses overlapping elements, elements outside the grid, duplicate ids and shapes that do not suit their metric.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "name",
+    "grid"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "columns",
+        "rows"
+      ],
+      "properties": {
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ]
+        },
+        "light": {
+          "type": "object",
+          "maxProperties": 24,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          }
+        },
+        "dark": {
+          "type": "object",
+          "maxProperties": 24,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          }
+        },
+        "opacity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "backdrop": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "metric"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "tide",
+                "contour"
+              ]
+            },
+            "metric": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "color": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "showHeader": {
+      "type": "boolean"
+    },
+    "elements": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "$ref": "#/$defs/element"
+      }
+    }
+  },
+  "$defs": {
+    "element": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "type": {
+          "enum": [
+            "value",
+            "text",
+            "icon",
+            "ring",
+            "bar",
+            "grain",
+            "vernier",
+            "plumb",
+            "ribbon",
+            "line",
+            "skyline",
+            "workout"
+          ]
+        },
+        "metric": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "align": {
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ]
+        },
+        "showLabel": {
+          "type": "boolean"
+        },
+        "showUnit": {
+          "type": "boolean"
+        },
+        "textScale": {
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 200
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 28
+        }
+      }
+    }
+  }
+}

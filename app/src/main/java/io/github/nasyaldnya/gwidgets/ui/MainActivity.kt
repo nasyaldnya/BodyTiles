@@ -118,8 +118,7 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(link) {
             val target = link ?: return@LaunchedEffect
-            link = null
-            if (!state.onboarded) return@LaunchedEffect
+            if (!state.onboarded) { link = null; return@LaunchedEffect }
             stack = if (target.startsWith("widget/")) {
                 // A widget opens the story behind its main reading.
                 val metric = target.substringAfter('/').toIntOrNull()?.let { model.repository.instance(it) }?.metricIds?.firstOrNull()
@@ -129,6 +128,8 @@ class MainActivity : ComponentActivity() {
                     else -> listOf(Routes.TODAY, Routes.metric(Cards.historyOf.entries.firstOrNull { it.value == metric }?.key ?: metric))
                 }
             } else listOf(Routes.TODAY, target)
+            // Cleared last: it is this effect's key, and changing it cancels the lookup above.
+            link = null
         }
         val shown = live ?: return
         CompositionLocalProvider(LocalLive provides shown) {
@@ -169,7 +170,7 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize()) {
             content()
             // Content fades out behind the clock and the tab bar instead of colliding with them.
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(ink.screen.copy(alpha = 0.92f)))
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(ink.screen))
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(0f to ink.screen.copy(alpha = 0f), 0.65f to ink.screen)))
             Row(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp).clip(CircleShape).background(ink.raised).padding(6.dp),

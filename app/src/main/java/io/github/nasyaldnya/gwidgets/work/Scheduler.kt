@@ -38,15 +38,15 @@ class Scheduler(private val context: Context) {
     private val work get() = WorkManager.getInstance(context)
 
     /** No widgets or no account means no background work at all. */
-    fun schedule(active: Boolean, keyExpiryDay: Long?) {
-        if (active) {
+    fun schedule(sync: Boolean, midnight: Boolean, clockChanged: Boolean, keyExpiryDay: Long?) {
+        if (sync) {
             // No network constraint: a round without a connection still redraws widgets with honest ages.
             work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofMinutes(30)).build())
-            midnight()
         } else {
             work.cancelUniqueWork(PERIODIC)
-            work.cancelUniqueWork(MIDNIGHT)
         }
+        // KEEP by default: this also runs while the midnight worker itself is starting the process.
+        if (midnight) midnight(if (clockChanged) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP) else work.cancelUniqueWork(MIDNIGHT)
         if (keyExpiryDay == null) {
             work.cancelUniqueWork(REMINDER)
             return
@@ -57,9 +57,9 @@ class Scheduler(private val context: Context) {
         work.enqueueUniqueWork(REMINDER, ExistingWorkPolicy.REPLACE, request)
     }
 
-    fun midnight() {
+    fun midnight(policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) {
         val at = LocalDate.now().plusDays(1).atTime(LocalTime.of(0, 1))
-        work.enqueueUniqueWork(MIDNIGHT, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<MidnightWorker>().setInitialDelay(until(at)).build())
+        work.enqueueUniqueWork(MIDNIGHT, policy, OneTimeWorkRequestBuilder<MidnightWorker>().setInitialDelay(until(at)).build())
     }
 
     fun syncNow() {
@@ -87,7 +87,7 @@ class Scheduler(private val context: Context) {
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val manual = inputData.getBoolean("manual", false)
-        val result = applicationContext.app.repository.sync(manual, includeApp = false)
+        val result = applicationContext.app.repository.sync(manual && runAttemptCount == 0, includeApp = false)
         val error = (result as? SyncResult.Failed)?.error ?: return Result.success()
         // Periodic work already repeats. A manual refresh gets a few spaced retries.
         val worthRetrying = manual && runAttemptCount < 3 && (error == SyncError.OFFLINE || error == SyncError.SERVER)
@@ -106,6 +106,9 @@ class MidnightWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
 class KeyReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        val app = applicationContext.app
+        val day = inputData.getLong("day", 0)
+        if (app.settings.now.keyExpiryDay != day || app.settings.now.remindedDay == day) return Result.success()
         val context = applicationContext.localized()
         val allowed = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -126,6 +129,7 @@ class KeyReminderWorker(context: Context, params: WorkerParameters) : CoroutineW
                 .setAutoCancel(true)
                 .build(),
         )
+        app.settings.update { it.copy(remindedDay = day) }
         return Result.success()
     }
 
@@ -138,7 +142,7 @@ class SystemReceiver : BroadcastReceiver() {
         val pending = goAsync()
         context.app.scope.launch {
             try {
-                context.app.repository.refreshSchedule()
+                context.app.repository.refreshSchedule(clockChanged = true)
                 context.app.widgets.updateAll()
             } finally {
                 pending.finish()

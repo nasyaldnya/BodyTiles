@@ -44,7 +44,7 @@ class Formatter(private val context: Context) {
     }
 
     fun plain(value: Double, unit: MetricUnit): String =
-        parts(value, unit).joinToString(" ") { if (it.unit.isEmpty()) it.number else "${it.number} ${it.unit}" }
+        parts(value, unit).let { p -> if (p.size == 2 && p[1].number == "00") p.take(1) else p }.joinToString(" ") { if (it.unit.isEmpty()) it.number else "${it.number} ${it.unit}" }
 
     private fun duration(seconds: Double): List<Part> {
         val minutes = (seconds / 60).roundToInt()

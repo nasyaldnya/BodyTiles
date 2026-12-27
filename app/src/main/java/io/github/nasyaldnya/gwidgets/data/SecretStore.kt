@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -27,6 +28,8 @@ data class Credentials(
 interface CredentialStore {
     fun read(): Credentials?
     fun write(value: Credentials)
+    /** Writes only while [value]'s session is still the stored one. Atomic, so an old key can never come back. */
+    fun update(value: Credentials): Boolean
     fun clear()
 }
 
@@ -47,10 +50,17 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
     }
 
     @Synchronized
+    override fun update(value: Credentials): Boolean {
+        if (read()?.session != value.session) return false
+        write(value)
+        return true
+    }
+
+    @Synchronized
     override fun write(value: Credentials) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val sealed = cipher.iv + cipher.doFinal(Json.encodeToString(Credentials.serializer(), value).toByteArray())
+        val plain = Json.encodeToString(Credentials.serializer(), value).toByteArray()
+        // Some phones invalidate Keystore entries. A fresh entry lets the user reconnect.
+        val sealed = try { seal(plain) } catch (_: GeneralSecurityException) { clear(); seal(plain) }
         val temp = File(file.parentFile, "credentials.tmp")
         temp.writeBytes(sealed)
         if (!temp.renameTo(file)) {
@@ -63,6 +73,12 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
     override fun clear() {
         file.delete()
         runCatching { KeyStore.getInstance(PROVIDER).apply { load(null) }.deleteEntry(ALIAS) }
+    }
+
+    private fun seal(plain: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        return cipher.iv + cipher.doFinal(plain)
     }
 
     private fun key(): SecretKey {

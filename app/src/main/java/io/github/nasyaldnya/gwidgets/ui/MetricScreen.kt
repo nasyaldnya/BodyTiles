@@ -88,7 +88,8 @@ fun MetricScreen(id: String, model: AppModel, nav: Navigator) {
         ) {
             val size = if (metric.family == Family.NIGHT) CardSize.WIDE else CardSize.SMALL
             val shortName = stringResource(metric.shortName)
-            val hero = remember(id, palette, shortName) { Cards.design(metric, size, shortName, palette) }
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            val hero = remember(id, palette, shortName, rtl) { Cards.design(metric, size, shortName, palette, rtl) }
             DesignImage(hero, Modifier.fillMaxWidth().aspectRatio(1.75f))
             val history = historyId?.let { live.readings[it] }
             val historyMetric = Metrics[historyId]

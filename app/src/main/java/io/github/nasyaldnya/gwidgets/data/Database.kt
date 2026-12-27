@@ -3,6 +3,8 @@ package io.github.nasyaldnya.gwidgets.data
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
@@ -50,11 +52,14 @@ interface AppDao {
     @Query("SELECT * FROM instances") suspend fun instanceList(): List<InstanceRow>
     @Query("SELECT * FROM instances WHERE widgetId = :id") suspend fun instance(id: Int): InstanceRow?
     @Upsert suspend fun saveInstance(row: InstanceRow)
+    /** Returns -1 when the widget already has a design. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addInstance(row: InstanceRow): Long
     @Query("DELETE FROM instances WHERE widgetId IN (:ids)") suspend fun deleteInstances(ids: List<Int>)
 
     @Query("SELECT * FROM readings") fun readings(): Flow<List<ReadingRow>>
     @Query("SELECT * FROM readings") suspend fun readingList(): List<ReadingRow>
     @Upsert suspend fun saveReadings(rows: List<ReadingRow>)
+    @Query("DELETE FROM readings WHERE metricId IN (:ids)") suspend fun deleteReadings(ids: List<String>)
     @Query("DELETE FROM readings") suspend fun clearReadings()
 
     @Query("SELECT * FROM sources") suspend fun sources(): List<SourceRow>
@@ -70,6 +75,12 @@ interface AppDao {
     suspend fun replaceCards(rows: List<CardRow>) {
         clearCards()
         saveCards(rows)
+    }
+
+    @Transaction
+    suspend fun replaceReadings(gone: List<String>, rows: List<ReadingRow>) {
+        deleteReadings(gone)
+        saveReadings(rows)
     }
 
     @Transaction

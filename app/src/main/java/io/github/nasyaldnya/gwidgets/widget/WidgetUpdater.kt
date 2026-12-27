@@ -135,7 +135,7 @@ class WidgetUpdater(private val context: Context) {
 
     private fun refresh(id: Int): PendingIntent = PendingIntent.getBroadcast(
         context, 0,
-        Intent(context, SmallWidget::class.java).setAction(WidgetProvider.ACTION_REFRESH).setData(Uri.parse("gwidgets://refresh/$id")),
+        Intent(context, RefreshReceiver::class.java).setData(Uri.parse("gwidgets://refresh/$id")),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 }

@@ -1,5 +1,6 @@
 package io.github.nasyaldnya.gwidgets.data
 
+import io.github.nasyaldnya.gwidgets.metrics.Metrics
 import io.github.nasyaldnya.gwidgets.metrics.Reading
 import io.github.nasyaldnya.gwidgets.metrics.Source
 import kotlinx.coroutines.sync.Mutex
@@ -61,7 +62,12 @@ class SyncEngine(
             if (now() < state.blockedUntil) return@withLock SyncResult.Failed(SyncError.LIMITED)
             // Tapping repeatedly must not repeat every request, but a reading never fetched is still allowed.
             val force = manual && now() - state.lastAttempt !in 0 until SyncRules.MANUAL_GAP
-            val session = credentials.read()?.session ?: return@withLock SyncResult.Skipped
+            val session = credentials.read()?.session
+            if (session == null) {
+                // The stored key can no longer be decrypted. Say so instead of looking connected forever.
+                settings.update { if (it.mode == Mode.GARMIN) it.copy(error = SyncError.KEY_REJECTED) else it }
+                return@withLock SyncResult.Failed(SyncError.KEY_REJECTED)
+            }
             settings.update { it.copy(lastAttempt = now()) }
             run(needed, force, session, asked)
         }
@@ -101,6 +107,8 @@ class SyncEngine(
         } catch (_: GarminException.KeyRejected) {
             return fail(session, SyncError.KEY_REJECTED)
         } catch (e: GarminException.RateLimited) {
+            // A limit on the previous account says nothing about the current one.
+            if (credentials.read()?.session != session) return SyncResult.Skipped
             val fallback = now() + 30 * 60 * 1000L
             settings.update { it.copy(blockedUntil = min(e.retryAt ?: fallback, now() + 24 * 60 * 60 * 1000L)) }
             return fail(session, SyncError.LIMITED)
@@ -124,7 +132,11 @@ class SyncEngine(
     /** Returns null when the account changed while the request was in flight. */
     private suspend fun save(session: String, row: SourceRow, readings: Map<String, Reading>): Unit? = writes.withLock {
         if (credentials.read()?.session != session) return null
-        if (readings.isNotEmpty()) dao.saveReadings(readings.map { (id, r) -> ReadingRow(id, Json.encodeToString(Reading.serializer(), r)) })
+        if (readings.isNotEmpty()) {
+            // A reading this reply no longer has (a gym session has no distance) must not outlive its neighbours.
+            val gone = Metrics.all.filter { it.source.name == row.source && it.id !in readings }.map { it.id }
+            dao.replaceReadings(gone, readings.map { (id, r) -> ReadingRow(id, Json.encodeToString(Reading.serializer(), r)) })
+        }
         dao.saveSource(row)
     }
 
@@ -134,7 +146,7 @@ class SyncEngine(
         writes.withLock {
             credentials.write(Credentials(apiKey, session, token, expiresAt))
             dao.clearMeasurements()
-            settings.update { it.copy(mode = Mode.GARMIN, onboarded = true, keyExpiryDay = keyExpiryDay, error = null, blockedUntil = 0, lastSuccess = 0, lastAttempt = 0) }
+            settings.update { it.copy(mode = Mode.GARMIN, onboarded = true, keyExpiryDay = keyExpiryDay, remindedDay = null, error = null, blockedUntil = 0, lastSuccess = 0, lastAttempt = 0) }
         }
     }
 

@@ -70,7 +70,8 @@ class GarminClientTest {
 
     @Test fun `a second 401 stops instead of looping`() {
         reply(401); reply(200, jwt(now + 24 * hour, "b")); reply(401)
-        fails<GarminException.KeyRejected> { client(store()).get("/x") }
+        // The key itself still works, so the user is not asked to replace it.
+        fails<GarminException.Server> { client(store()).get("/x") }
         assertEquals(3, server.requestCount)
     }
 
@@ -113,5 +114,21 @@ class GarminClientTest {
         reply(500, "secret-key")
         val error = fails<GarminException.Server> { client(store()).get("/x") }
         assertTrue("secret-key" !in error.stackTraceToString() && fresh !in error.stackTraceToString())
+    }
+
+    @Test fun `a key with hidden characters is refused before any request`() {
+        for (key in listOf("abc\u200Fdef", "", "ab\ncd", "مفتاح")) fails<GarminException.KeyRejected> { client(store()).exchange(key) }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun `an empty or broken token is not a connection`() {
+        reply(200, ""); reply(200, "<html>\n</html>")
+        repeat(2) { fails<GarminException.Server> { client(store()).exchange("secret-key") } }
+    }
+
+    @Test fun `an exchange that finishes after a switch never restores the old key`() {
+        val store = MemoryStore(Credentials("new", "s2"))
+        assertFalse(store.update(Credentials("old", "s1", "t")))
+        assertEquals("new", store.read()!!.apiKey)
     }
 }

@@ -17,6 +17,8 @@ data class SettingsState(
     val theme: AppTheme,
     val palette: String,
     val keyExpiryDay: Long?,
+    /** The expiry day the user was already notified about. */
+    val remindedDay: Long?,
     val blockedUntil: Long,
     val lastSuccess: Long,
     val lastAttempt: Long,
@@ -40,6 +42,7 @@ class Settings(context: Context) {
             putString("theme", next.theme.name)
             putString("palette", next.palette)
             putLong("keyExpiryDay", next.keyExpiryDay ?: Long.MIN_VALUE)
+            putLong("remindedDay", next.remindedDay ?: Long.MIN_VALUE)
             putLong("blockedUntil", next.blockedUntil)
             putLong("lastSuccess", next.lastSuccess)
             putLong("lastAttempt", next.lastAttempt)
@@ -55,6 +58,7 @@ class Settings(context: Context) {
         theme = pick(prefs.getString("theme", null), AppTheme.SYSTEM),
         palette = prefs.getString("palette", null) ?: "graphite",
         keyExpiryDay = prefs.getLong("keyExpiryDay", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE },
+        remindedDay = prefs.getLong("remindedDay", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE },
         blockedUntil = prefs.getLong("blockedUntil", 0),
         lastSuccess = prefs.getLong("lastSuccess", 0),
         lastAttempt = prefs.getLong("lastAttempt", 0),

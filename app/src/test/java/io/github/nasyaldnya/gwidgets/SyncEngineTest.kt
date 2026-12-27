@@ -189,4 +189,28 @@ class SyncEngineTest {
         assertTrue(due(-10 * minute))
         assertFalse(due(300 * minute, sync = 2, source = Source.WEIGHT))
     }
+
+    @Test fun `unreadable credentials ask for a new key`() {
+        store.clear()
+        assertEquals(SyncResult.Failed(SyncError.KEY_REJECTED), sync(Source.SLEEP))
+        assertEquals(SyncError.KEY_REJECTED, settings.now.error)
+    }
+
+    @Test fun `a limit on the old account does not block the new one`() {
+        answer = { if ("dailySleep" in it) { store.write(Credentials("k2", "s2", "t2", now + 9_000_000_000)); code(429) } else null }
+        assertEquals(SyncResult.Skipped, sync(Source.SLEEP))
+        assertEquals(0L, settings.now.blockedUntil)
+    }
+
+    @Test fun `a gym session does not inherit the distance of the last run`() {
+        fun workout(extra: String) = ok("""[{"activityId":1,"activityType":{"typeKey":"x"},"startTimeLocal":"2026-07-10 08:00:00","duration":60.0$extra}]""")
+        answer = { if ("activities" in it) workout(""","distance":5000.0""") else null }
+        sync(Source.ACTIVITY)
+        fun distance() = runBlocking { db.dao().readingList() }.firstOrNull { it.metricId == "workout.distance" }?.json.orEmpty()
+        assertTrue(distance(), "5000" in distance())
+        now += 5 * minute
+        answer = { if ("activities" in it) workout("") else null }
+        sync(Source.ACTIVITY, manual = true)
+        assertFalse(distance(), "5000" in distance())
+    }
 }

@@ -55,10 +55,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
@@ -296,7 +298,8 @@ fun cardDesign(card: Card): WidgetDesign? {
     val metric = Metrics[card.metricId] ?: return null
     val id = LocalPaletteId.current
     val name = stringResource(metric.shortName)
-    return remember(card.metricId, card.size, id, name) { Cards.design(metric, card.size, name, palette(id).lifted()) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return remember(card.metricId, card.size, id, name, rtl) { Cards.design(metric, card.size, name, palette(id).lifted(), rtl) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

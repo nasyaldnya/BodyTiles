@@ -43,10 +43,13 @@ export function shape(value, path = '$', found = new Map()) {
 async function main(file) {
   if (!file) throw new Error('Usage: node tools/probe_garmin.mjs path/to/key.txt')
   const key = readFileSync(file, 'utf8').trim()
+  // Checked here because a header error from Node would quote the key.
+  if (!/^[!-~]+$/.test(key)) throw new Error('The file must hold the key alone, on one line.')
   const exchange = await fetch(`${BASE}/personalapitoken-service/personal-api/personal-api-key/token`, { method: 'POST', headers: { Authorization: `ApiKey ${key}` } })
   console.log(`token: HTTP ${exchange.status}`)
   if (!exchange.ok) return
   const token = (await exchange.text()).trim().replace(/^"|"$/g, '')
+  if (!/^[!-~]+$/.test(token)) throw new Error('Garmin returned an unexpected token reply.')
   for (const [name, path] of Object.entries(endpoints)) {
     const response = await fetch(BASE + path(), { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } })
     console.log(`\n## ${name}: HTTP ${response.status}`)

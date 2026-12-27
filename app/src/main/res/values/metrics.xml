@@ -24,9 +24,9 @@
     <string name="m_oxygen">Blood oxygen</string>
     <string name="s_oxygen">SpO₂</string>
     <string name="m_sleep_score">Sleep score</string>
-    <string name="s_sleep_score">Sleep</string>
+    <string name="s_sleep_score">Sleep score</string>
     <string name="m_sleep_duration">Sleep duration</string>
-    <string name="s_sleep_duration">Slept</string>
+    <string name="s_sleep_duration">Time asleep</string>
     <string name="m_sleep_stages">Sleep stages</string>
     <string name="s_sleep_stages">Stages</string>
     <string name="m_hrv">Overnight HRV</string>
@@ -64,7 +64,6 @@
     <string name="u_min">min</string>
     <string name="u_hour">h</string>
     <string name="u_minute">m</string>
-    <string name="u_second">s</string>
     <string name="u_ms">ms</string>
     <string name="u_breaths">/min</string>
     <string name="u_percent" formatted="false">%</string>
@@ -91,8 +90,9 @@
     <string name="hrv_poor">Poor</string>
     <string name="hrv_none">Building baseline</string>
     <string name="usual">At your usual</string>
-    <string name="above_usual">%s above usual</string>
-    <string name="below_usual">%s below usual</string>
+    <string name="above_usual">%s above your usual</string>
+    <string name="below_usual">%s below your usual</string>
+    <string name="band_caption">Your usual %s</string>
     <string name="stage_deep">Deep</string>
     <string name="stage_light">Light</string>
     <string name="stage_rem">REM</string>

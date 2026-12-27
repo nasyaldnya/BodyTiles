@@ -24,7 +24,7 @@
     <string name="m_oxygen">أكسجين الدم</string>
     <string name="s_oxygen">الأكسجين</string>
     <string name="m_sleep_score">درجة النوم</string>
-    <string name="s_sleep_score">النوم</string>
+    <string name="s_sleep_score">درجة النوم</string>
     <string name="m_sleep_duration">مدة النوم</string>
     <string name="s_sleep_duration">مدة النوم</string>
     <string name="m_sleep_stages">مراحل النوم</string>
@@ -64,7 +64,6 @@
     <string name="u_min">د</string>
     <string name="u_hour">س</string>
     <string name="u_minute">د</string>
-    <string name="u_second">ث</string>
     <string name="u_ms">م.ث</string>
     <string name="u_breaths">نفس/د</string>
     <string name="u_percent" formatted="false">%</string>
@@ -91,8 +90,9 @@
     <string name="hrv_poor">ضعيف</string>
     <string name="hrv_none">يبني نطاقك المعتاد</string>
     <string name="usual">ضمن معدلك</string>
-    <string name="above_usual">أعلى بـ %s</string>
-    <string name="below_usual">أقل بـ %s</string>
+    <string name="above_usual">أعلى من معتادك بـ %s</string>
+    <string name="below_usual">أقل من معتادك بـ %s</string>
+    <string name="band_caption">معتادك %s</string>
     <string name="stage_deep">عميق</string>
     <string name="stage_light">خفيف</string>
     <string name="stage_rem">حالم</string>

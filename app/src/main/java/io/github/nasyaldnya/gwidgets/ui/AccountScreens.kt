@@ -161,13 +161,13 @@ fun ConnectScreen(model: AppModel, onClose: () -> Unit, onDone: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
-                        key, { key = it.filterNot(Char::isWhitespace).take(4096); error = null }, Modifier.weight(1f), label = { Text(stringResource(R.string.con_key)) }, singleLine = true, enabled = !checking,
+                        key, { key = it.filter { c -> c in '!'..'~' }.take(4096); error = null }, Modifier.weight(1f), label = { Text(stringResource(R.string.con_key)) }, singleLine = true, enabled = !checking,
                         isError = error != null, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(18.dp),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
                     )
                     RoundButton(Glyph.PASTE, stringResource(R.string.con_paste), enabled = !checking) {
                         val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
-                        clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.let { key = it.filterNot(Char::isWhitespace).toString().take(4096); error = null }
+                        clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.let { key = it.filter { c -> c in '!'..'~' }.toString().take(4096); error = null }
                     }
                 }
                 error?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = ink.danger, style = MaterialTheme.typography.bodyMedium) }

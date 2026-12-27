@@ -146,23 +146,26 @@ class Renderer(private val context: Context) {
                 Instant(time) == today -> f.time(time, q.zone)
                 else -> f.day(Instant(time).toString(), today).orEmpty()
             }
+            val leadMetric = lead?.let { Metrics[it.metric] }
+            val title = leadMetric?.let(f::shortName) ?: q.design.name
             val statusPaint = text(size * 0.92f, 400, if (q.notice != null) foreground else muted)
             val gap = 5 * dp
-            val statusWidth = statusPaint.measureText(status)
+            // The metric's name outranks the sync time when there is no room for both.
+            val crowded = q.notice == null && text(size * SQUEEZE, 500, muted).measureText(title) > area.width() - statusPaint.measureText(status) - glyph - gap * 3
+            val statusWidth = if (crowded) 0f else statusPaint.measureText(status)
             val mid = area.top + size * 0.62f
             var end = if (rtl) area.left else area.right
             if (glyph > 0) {
                 drawGlyph(Glyph.REFRESH, if (rtl) end + glyph / 2 else end - glyph / 2, mid, glyph, muted)
                 end += (glyph + gap) * if (rtl) 1 else -1
             }
-            drawText(status, end, baseline(mid, statusPaint), statusPaint, Align.END)
-            val leadMetric = lead?.let { Metrics[it.metric] }
+            if (!crowded) drawText(status, end, baseline(mid, statusPaint), statusPaint, Align.END)
             // A card about one family wears that family's hue in its title.
             val family = q.design.elements.mapNotNull { Metrics[it.metric] }.distinctBy { it.family }.singleOrNull()
             val titleColor = if (lead != null) hue(lead.color, leadMetric, false) else if (family != null) hue(null, family, false) else muted
             val titlePaint = text(size, 500, titleColor)
             val room = area.width() - statusWidth - glyph - gap * 3
-            drawText(fit(leadMetric?.let(f::shortName) ?: q.design.name, titlePaint, room), if (rtl) area.right else area.left, baseline(mid, titlePaint), titlePaint, Align.START)
+            drawText(name(title, titlePaint, room), if (rtl) area.right else area.left, baseline(mid, titlePaint), titlePaint, Align.START)
             if (q.notice != null) spoken += q.notice
             if (q.demo) spoken += f.text(R.string.demo)
             if (!q.demo && status.isNotEmpty() && q.notice == null) spoken += f.text(R.string.updated_at, status)
@@ -215,11 +218,7 @@ class Renderer(private val context: Context) {
             paint.shader = LinearGradient(0f, top, 0f, card.height(), withAlpha(hue, if (q.dark) 120 else 105), withAlpha(hue, if (q.dark) 18 else 26), Shader.TileMode.CLAMP)
             canvas.drawPath(body, paint)
             paint.shader = null
-            // The rest of the day is unknown: hold the level faintly instead of guessing.
-            if (last.first < card.width() - 1) {
-                fill(withAlpha(hue, if (q.dark) 22 else 24))
-                canvas.drawRect(last.first, last.second, card.width(), card.height(), paint)
-            }
+            // The rest of the day is unknown, so nothing is drawn there.
             stroke(hue, max(1.6f * dp, short * 0.013f))
             canvas.drawPath(crest, paint)
             if (metric.shape == Shape.SERIES) {
@@ -227,6 +226,11 @@ class Renderer(private val context: Context) {
                 canvas.drawCircle(last.first, last.second, 7 * dp, paint)
                 fill(hue)
                 canvas.drawCircle(last.first, last.second, 3.4f * dp, paint)
+                if (short > 130 * dp) {
+                    val p = text(labelSize * 0.8f, 400, muted)
+                    p.textAlign = Paint.Align.CENTER
+                    for (hour in listOf(6, 12, 18)) canvas.drawText("%02d".format(java.util.Locale.US, hour), card.width() * hour / 24f, card.height() - 8 * dp, p)
+                }
             }
         }
 
@@ -287,6 +291,10 @@ class Renderer(private val context: Context) {
                 canvas.save()
                 // Strokes and knobs may touch the edge, nothing may cover a neighbour.
                 canvas.clipRect(box.left - gap / 2, box.top - gap / 2, box.right + gap / 2, box.bottom + gap / 2)
+                // Neighbouring columns get a wider gutter so that their texts never read as one.
+                val side = if (box.width() > 90 * dp) 5 * dp else 0f
+                if (e.x > 0) box.left += side
+                if (e.x + e.w < grid.columns) box.right -= side
                 draw(e, box)
                 canvas.restore()
             }
@@ -329,9 +337,10 @@ class Renderer(private val context: Context) {
         fun drawValue(e: Element, box: RectF, m: MetricDefinition, r: Reading?, hue: Int, date: String?) {
             var top = box.top
             var bottom = box.bottom
+            if (e !== lead && e.showLabel && box.height() <= labelSize * 2.6f) return inline(e, box, m, r, hue)
             if (e !== lead && e.showLabel && box.height() > labelSize * 2.6f) {
                 val p = text(labelSize, 500, hue)
-                drawText(fit(f.shortName(m), p, box.width()), anchor(box, e.align), top + labelSize * 0.95f, p, e.align)
+                drawText(name(f.shortName(m), p, box.width()), anchor(box, e.align), top + labelSize * 0.95f, p, e.align)
                 top += labelSize * 1.45f
             }
             val note = if (r?.value == null) f.text(R.string.no_data) else listOfNotNull(f.verdict(m, r), date).joinToString(" · ").ifEmpty { null }
@@ -348,6 +357,20 @@ class Renderer(private val context: Context) {
             val sky = RectF(box.left, top + labelSize * 0.4f, box.right, bottom - largest - labelSize * 0.4f)
             if (m.shape == Shape.SCALAR && recent.count { it != null } >= 3 && sky.height() > labelSize * 1.6f) drawSpark(sky, recent, hue)
         }
+
+        /** Name and number on one line, for boxes too short to stack them. */
+        private fun inline(e: Element, box: RectF, m: MetricDefinition, r: Reading?, hue: Int) {
+            val p = text(min(labelSize, box.height() * 0.6f), 500, hue)
+            val label = if (e === lead) "" else name(f.shortName(m), p, box.width() * 0.5f)
+            drawText(label, if (rtl) box.right else box.left, baseline(box.centerY(), p), p, Align.START)
+            val used = if (label.isEmpty()) 0f else p.measureText(label) + 6 * dp
+            val room = RectF(box).apply { if (rtl) right -= used else left += used }
+            drawNumber(room, m, headline(e, m, r), e.copy(align = if (label.isEmpty()) Align.START else Align.END), min(box.height() * 1.1f, 24 * dp * textScale))
+        }
+
+        /** The number a chart leads with: the average of a history, otherwise the reading itself. */
+        private fun headline(e: Element, m: MetricDefinition, r: Reading?): Double? =
+            if (isHistory(m)) r?.series.orEmpty().takeLast(e.days).filterNotNull().takeIf { it.isNotEmpty() }?.average() else r?.value
 
         fun drawSpark(box: RectF, series: List<Double?>, hue: Int) {
             val low = series.filterNotNull().min()
@@ -366,7 +389,7 @@ class Renderer(private val context: Context) {
         fun drawNumber(room: RectF, m: MetricDefinition, value: Double?, e: Element, largest: Float, atBottom: Boolean = false, tint: Int = foreground): Float {
             val parts = value?.let { f.parts(it, m.unit) } ?: listOf(Part("—"))
             var size = largest * e.textScale / 100f
-            fun paints(s: Float) = text(s, if (s > 30 * dp) 300 else 400, tint) to text(max(min(s * 0.36f, 15 * dp * textScale), min(labelSize * 0.95f, s * 0.6f)), 400, muted)
+            fun paints(s: Float) = text(s, if (s > 24 * dp) 300 else 400, tint) to text(max(min(s * 0.36f, 15 * dp * textScale), min(labelSize * 0.95f, s * 0.6f)), 400, muted)
             fun width(s: Float): Float {
                 val (n, u) = paints(s)
                 return parts.sumOf { (n.measureText(it.number) + if (showUnit(e, it)) u.measureText(it.unit) + s * 0.1f else 0f).toDouble() }.toFloat() + (parts.size - 1) * s * 0.16f
@@ -440,6 +463,7 @@ class Renderer(private val context: Context) {
         }
 
         fun drawBar(e: Element, box: RectF, m: MetricDefinition, r: Reading?, hue: Int) {
+            if (e.showLabel && box.height() < labelSize * 2.2f) return inline(e, box, m, r, hue)
             val h = min(9 * dp, box.height() * 0.3f)
             val textRoom = box.height() - h - 5 * dp
             val showText = textRoom > labelSize
@@ -458,9 +482,9 @@ class Renderer(private val context: Context) {
             val number = RectF(row)
             if (e.showLabel) {
                 val p = text(labelSize, 500, hue)
-                val name = fit(f.shortName(m), p, row.width() * 0.5f)
-                drawText(name, if (rtl) row.right else row.left, row.bottom - labelSize * 0.2f, p, Align.START)
-                val used = p.measureText(name) + 6 * dp
+                val label = name(f.shortName(m), p, row.width() * 0.5f)
+                drawText(label, if (rtl) row.right else row.left, row.bottom - labelSize * 0.2f, p, Align.START)
+                val used = p.measureText(label) + 6 * dp
                 if (rtl) number.right -= used else number.left += used
             }
             drawNumber(number, m, r?.value, e.copy(align = if (e.showLabel) Align.END else e.align), min(row.height() * 1.2f, 24 * dp * textScale), atBottom = true)
@@ -502,8 +526,16 @@ class Renderer(private val context: Context) {
             val centre = (usual ?: r?.value ?: 60.0).roundToInt()
             val span = 10
             val pitch = field.width() / (span * 2 + 1)
+            // A ruler without numbers explains nothing, so they come before height.
+            val scale = field.height() > labelSize * 3f && r?.value != null
+            if (scale) field.bottom -= labelSize * 1.3f
             val full = min(field.height(), 34 * dp)
             val base = field.bottom - max(0f, (field.height() - full) / 2)
+            if (scale) {
+                val p = text(labelSize * 0.84f, 400, muted)
+                p.textAlign = Paint.Align.CENTER
+                for (i in listOf(-span, 0, span)) canvas.drawText("${centre + i}", (field.centerX() + i * pitch).coerceIn(field.left + p.measureText("000") / 2, field.right - p.measureText("000") / 2), base + labelSize * 1.2f, p)
+            }
             val value = r?.value?.roundToInt()?.coerceIn(centre - span, centre + span)
             for (i in -span..span) {
                 val x = field.centerX() + i * pitch
@@ -529,6 +561,13 @@ class Renderer(private val context: Context) {
             val low = r?.low
             val high = r?.high
             val value = r?.value
+            if (low != null && high != null && field.height() > labelSize * 3.6f) {
+                val p = text(labelSize * 0.88f, 400, muted)
+                val range = "\u2066${f.whole(low)}–${f.whole(high)}\u2069"
+                val label = listOf(f.text(R.string.band_caption, range), range).first { it == range || p.measureText(it) <= field.width() }
+                drawText(label, field.centerX(), field.bottom - labelSize * 0.25f, p, Align.CENTER)
+                field.bottom -= labelSize * 1.5f
+            }
             val cx = field.centerX()
             val cy = field.centerY()
             val half = field.width() / 2 * 0.94f
@@ -583,7 +622,7 @@ class Renderer(private val context: Context) {
             val edges = widths.runningFold(band.left) { x, w -> x + w }
             val round = min(halves.first(), widths.first() / 2)
             val tail = min(halves.last(), widths.last() / 2)
-            // One silhouette and one gradient, so stages melt into each other in shape and colour.
+            // One tapering silhouette, cut into its stages: these are totals, not the course of the night.
             val ribbon = Path().apply {
                 moveTo(band.left, cy)
                 cubicTo(band.left, cy - halves[0], band.left, cy - halves[0], band.left + round, cy - halves[0])
@@ -602,18 +641,18 @@ class Renderer(private val context: Context) {
                 close()
             }
             fill(hue)
-            if (present.size > 1) {
-                val stops = mutableListOf<Pair<Float, Int>>()
-                present.forEachIndexed { i, stage ->
-                    if (i > 0) stops += (edges[i] + join - band.left) / band.width() to colors[stage]
-                    if (i < present.lastIndex) stops += (edges[i + 1] - join - band.left) / band.width() to colors[stage]
-                }
-                paint.shader = LinearGradient(band.left, 0f, band.right, 0f, stops.map { it.second }.toIntArray(), stops.map { it.first }.toFloatArray(), Shader.TileMode.CLAMP)
-            } else {
-                paint.color = colors[present.first()]
+            canvas.save()
+            // Stages are ordered, not timed, so they follow the reading direction like their legend.
+            if (rtl) canvas.scale(-1f, 1f, band.centerX(), cy)
+            present.forEachIndexed { i, stage ->
+                val cut = 1.1f * dp
+                canvas.save()
+                canvas.clipRect(edges[i] + if (i > 0) cut else 0f, band.top, edges[i + 1] - if (i < present.lastIndex) cut else 0f, band.bottom)
+                paint.color = colors[stage]
+                canvas.drawPath(ribbon, paint)
+                canvas.restore()
             }
-            canvas.drawPath(ribbon, paint)
-            paint.shader = null
+            canvas.restore()
             spoken += segments.mapIndexed { i, s -> "${f.text(names[i])} ${f.plain(s, m.unit)}" }.joinToString(", ")
             if (!legend) return
             val cell = field.width() / 4
@@ -651,7 +690,8 @@ class Renderer(private val context: Context) {
             val bandHigh = r?.high?.takeIf { m.hasBand }
             if (bandLow != null && bandHigh != null) { low = min(low, bandLow); high = max(high, bandHigh) }
             if (m.scaleMax != null && !history) { low = 0.0; high = m.scaleMax }
-            val space = ((high - low) * 0.12).coerceAtLeast(1.0)
+            val extremes = axis && !history && m.scaleMax == null && known.size > 3
+            val space = ((high - low) * if (extremes) 0.3 else 0.12).coerceAtLeast(1.0)
             low -= space
             high += space
             fun y(v: Double) = field.bottom - field.height() * ((v - low) / (high - low)).toFloat()
@@ -686,6 +726,16 @@ class Renderer(private val context: Context) {
                 }
                 stroke(hue, 2.2f * dp)
                 canvas.drawPath(path, paint)
+            }
+            if (extremes) {
+                // The day's highest and lowest points carry their values, which gives the curve its scale.
+                val p = text(labelSize * 0.86f, 500, foreground)
+                p.textAlign = Paint.Align.CENTER
+                for ((v, above) in listOf(known.max() to true, known.min() to false)) {
+                    val label = f.whole(v)
+                    val at = x(series.indexOf(v)).coerceIn(field.left + p.measureText(label) / 2, field.right - p.measureText(label) / 2)
+                    canvas.drawText(label, at, if (above) y(v) - 5 * dp else y(v) + labelSize * 1.15f, p)
+                }
             }
             val end = runs.last().last()
             fill(background)
@@ -797,13 +847,25 @@ class Renderer(private val context: Context) {
 
         /** Label and value above a chart. Returns the space left for the chart. */
         fun withCaption(e: Element, box: RectF, m: MetricDefinition, r: Reading?, hue: Int, date: String? = null): RectF {
-            if (!e.showLabel || box.height() < labelSize * 3.4f) return RectF(box)
+            if (!e.showLabel) return RectF(box)
+            if (box.height() < labelSize * 3.4f) {
+                // Too short to stack: words take one half and the drawing the other.
+                if (box.width() < labelSize * 13) {
+                    // No room for both: the number stays and the drawing goes.
+                    inline(e, box, m, r, hue)
+                    canvas.clipRect(0, 0, 0, 0)
+                    return RectF(box)
+                }
+                val half = box.width() * 0.52f
+                inline(e, RectF(box).apply { if (rtl) left = right - half else right = left + half }, m, r, hue)
+                return RectF(box).apply { if (rtl) right -= half + 8 * dp else left += half + 8 * dp }
+            }
             if (e === lead) return leadCaption(e, box, m, r, date)
             val roomy = box.height() > labelSize * 6.5f && m.shape == Shape.SCALAR
             val row = if (roomy) labelSize * 2.5f else labelSize * 1.5f
             val number = min(row * 1.05f, short * 0.24f)
             val p = text(labelSize, 500, hue)
-            val name = f.shortName(m)
+            val title = f.shortName(m)
             val verdict = r?.let { f.verdict(m, it) }
             val value = r?.value
             val area = RectF(box.left, box.top, box.right, box.top + row)
@@ -823,10 +885,10 @@ class Renderer(private val context: Context) {
             val nameRoom = box.width() * if (average) 0.38f else 0.48f
             if (roomy && (verdict != null || date != null)) {
                 val note = text(labelSize * 0.95f, 400, muted)
-                drawText(fit(name, p, nameRoom), if (rtl) box.right else box.left, area.top + labelSize * 0.95f, p, Align.START)
-                drawText(fit(listOfNotNull(verdict, date).joinToString(" · "), note, nameRoom), if (rtl) box.right else box.left, area.top + labelSize * 2.3f, note, Align.START)
+                drawText(name(title, p, nameRoom), if (rtl) box.right else box.left, area.top + labelSize * 0.95f, p, Align.START)
+                drawText(fit(listOfNotNull(verdict, date).joinToString(" · "), note, box.width() * 0.62f), if (rtl) box.right else box.left, area.top + labelSize * 2.3f, note, Align.START)
             } else {
-                drawText(fit(name, p, nameRoom), if (rtl) box.right else box.left, area.bottom - if (roomy) labelSize * 0.25f else labelSize * 0.5f, p, Align.START)
+                drawText(name(title, p, nameRoom), if (rtl) box.right else box.left, area.bottom - if (roomy) labelSize * 0.25f else labelSize * 0.5f, p, Align.START)
             }
             return RectF(box.left, area.bottom + labelSize * 0.6f, box.right, box.bottom)
         }
@@ -835,8 +897,15 @@ class Renderer(private val context: Context) {
         private fun leadCaption(e: Element, box: RectF, m: MetricDefinition, r: Reading?, date: String?): RectF {
             val row = min(box.height() * 0.36f, 44 * dp * textScale)
             val area = RectF(box.left, box.top, box.right, box.top + row)
-            val value = if (isHistory(m)) r?.series.orEmpty().takeLast(e.days).filterNotNull().takeIf { it.isNotEmpty() }?.average() else r?.value
+            val value = headline(e, m, r)
             val note = listOfNotNull(r?.let { f.verdict(m, it) } ?: if (r == null) f.text(R.string.no_data) else if (isHistory(m)) f.text(R.string.average) else null, date.takeIf { !isHistory(m) }).joinToString(" · ")
+            if (note.isNotEmpty() && box.height() > labelSize * 7.5f) {
+                // The verdict is the message, so it sits right under its number.
+                drawNumber(area, m, value, e.copy(align = Align.START), row * 1.1f, atBottom = true)
+                val word = text(labelSize * 1.05f, 500, foreground)
+                drawText(name(note, word, box.width()), if (rtl) box.right else box.left, area.bottom + labelSize * 1.35f, word, Align.START)
+                return RectF(box.left, area.bottom + labelSize * 2.2f, box.right, box.bottom)
+            }
             val p = text(labelSize, 400, muted)
             val noteText = fit(note, p, box.width() * 0.5f)
             val used = if (note.isEmpty()) 0f else p.measureText(noteText) + 8 * dp
@@ -872,7 +941,8 @@ class Renderer(private val context: Context) {
         fun isHistory(m: MetricDefinition) = m.id.endsWith(".days")
 
         fun speak(m: MetricDefinition, r: Reading?, date: String?) {
-            val value = r?.value?.let { f.plain(it, m.unit) } ?: f.text(R.string.no_data)
+            // A workout's value is its raw duration; its own parts are spoken separately.
+            val value = if (m.shape == Shape.WORKOUT && r?.workouts?.isNotEmpty() == true) f.workoutType(r.workouts.first().type) else r?.value?.let { f.plain(it, m.unit) } ?: f.text(R.string.no_data)
             spoken += listOfNotNull("${f.name(m)}: $value", r?.let { f.verdict(m, it) }, date).joinToString(", ")
         }
 
@@ -901,6 +971,13 @@ class Renderer(private val context: Context) {
                 Align.END -> if (rtl) Paint.Align.LEFT else Paint.Align.RIGHT
             }
             canvas.drawText(value, x, y, p)
+        }
+
+        /** Shrinks a name a little before cutting it. */
+        fun name(value: String, p: TextPaint, width: Float): String {
+            val natural = p.measureText(value)
+            if (natural > width && natural > 0) p.textSize *= max(SQUEEZE, width / natural * 0.99f)
+            return fit(value, p, width)
         }
 
         fun fit(value: String, p: TextPaint, width: Float): String = TextUtils.ellipsize(value, p, max(0f, width), TextUtils.TruncateAt.END).toString()
@@ -953,7 +1030,9 @@ class Renderer(private val context: Context) {
 
     companion object {
         /** Share of the card the tide may fill. The rest stays clear for the number above it. */
-        const val TIDE_HEIGHT = 0.52f
+        const val TIDE_HEIGHT = 0.47f
+        /** How far a name may shrink before anything else gives way. */
+        const val SQUEEZE = 0.82f
 
         fun workoutGlyph(type: String?): Glyph = when {
             type == null -> Glyph.WORKOUT

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "name": "طاقة وخطوات",
+  "grid": {
+    "columns": 8,
+    "rows": 4
+  },
+  "elements": [
+    {
+      "id": "a",
+      "type": "ring",
+      "metric": "bodyBattery.latest",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 4,
+      "align": "center"
+    },
+    {
+      "id": "b",
+      "type": "value",
+      "metric": "steps.today",
+      "x": 4,
+      "y": 0,
+      "w": 4,
+      "h": 2
+    },
+    {
+      "id": "c",
+      "type": "skyline",
+      "metric": "steps.days",
+      "x": 4,
+      "y": 2,
+      "w": 4,
+      "h": 2,
+      "showLabel": false
+    }
+  ]
+}

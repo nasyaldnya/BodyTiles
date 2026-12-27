@@ -45,13 +45,16 @@ class GarminClient(
             is Reply.Ok -> reply.body
             Reply.Unauthorized -> when (val retry = send(path, token(rejected = first))) {
                 is Reply.Ok -> retry.body
-                Reply.Unauthorized -> throw GarminException.KeyRejected()
+                // The key has just produced a token, so this one service is refusing, not the key.
+                Reply.Unauthorized -> throw GarminException.Server(401)
             }
         }
     }
 
     /** Exchanges a key without storing it, so a typo never replaces a working connection. */
     suspend fun exchange(apiKey: String): Pair<String, Long> = withContext(Dispatchers.IO) {
+        // Pasted text can hide direction marks, which are illegal in a header.
+        if (!isSafe(apiKey)) throw GarminException.KeyRejected()
         val request = Request.Builder().url(baseUrl + TOKEN_PATH)
             .header("Authorization", "ApiKey $apiKey")
             .post(ByteArray(0).toRequestBody())
@@ -63,6 +66,7 @@ class GarminClient(
                 code !in 200..299 -> throw GarminException.Server(code)
                 else -> {
                     val token = body.trim().trim('"')
+                    if (!isSafe(token)) throw GarminException.Server(code)
                     token to expiry(token)
                 }
             }
@@ -76,8 +80,7 @@ class GarminClient(
         if (current != null && current != rejected && saved.tokenExpiresAt - now() > REFRESH_WINDOW) return current
         val (token, expiresAt) = exchange(saved.apiKey)
         // The user may have disconnected or switched accounts during the exchange.
-        if (credentials.read()?.session != saved.session) throw GarminException.NotConnected()
-        credentials.write(saved.copy(token = token, tokenExpiresAt = expiresAt))
+        if (!credentials.update(saved.copy(token = token, tokenExpiresAt = expiresAt))) throw GarminException.NotConnected()
         token
     }
 
@@ -131,8 +134,9 @@ class GarminClient(
         Instant.ofEpochSecond(Json.parseToJsonElement(payload).jsonObject.getValue("exp").jsonPrimitive.long).toEpochMilli()
     }.getOrElse { now() + 2 * REFRESH_WINDOW }
 
-    private companion object {
-        const val TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
-        const val REFRESH_WINDOW = 60 * 60 * 1000L
+    companion object {
+        fun isSafe(secret: String) = secret.isNotEmpty() && secret.all { it in '!'..'~' }
+        private const val TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-key/token"
+        private const val REFRESH_WINDOW = 60 * 60 * 1000L
     }
 }

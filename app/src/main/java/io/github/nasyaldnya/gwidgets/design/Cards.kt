@@ -33,7 +33,7 @@ object Cards {
         "weight.latest" to CardSize.WIDE,
     )
 
-    fun design(metric: MetricDefinition, size: CardSize, name: String, palette: Palette): WidgetDesign {
+    fun design(metric: MetricDefinition, size: CardSize, name: String, palette: Palette, rtl: Boolean = false): WidgetDesign {
         val history = historyOf[metric.id]
         val days = if (size == CardSize.LARGE) 28 else 7
         fun e(id: String, type: ElementType, of: String, x: Int, y: Int, w: Int, h: Int, label: Boolean = true) =
@@ -68,8 +68,8 @@ object Cards {
             // Today's reading leads; its history stands below as context.
             size != CardSize.SMALL && history != null -> {
                 val chart = if (metric.hasBand || metric.id == "heart.resting") ElementType.LINE else ElementType.SKYLINE
-                val rows = if (size == CardSize.LARGE) 8 else 5
-                listOf(e("a", ElementType.VALUE, metric.id, 0, 0, 8, 2), e("b", chart, history, 0, 2, 8, rows - 2, label = false))
+                if (size == CardSize.LARGE) listOf(e("a", ElementType.VALUE, metric.id, 0, 0, 8, 3), e("b", chart, history, 0, 3, 8, 5, label = false))
+                else listOf(e("a", ElementType.VALUE, metric.id, 0, 0, 3, 4), e("b", chart, history, 3, 0, 5, 4, label = false))
             }
             else -> single(ElementType.VALUE)
         }
@@ -77,6 +77,8 @@ object Cards {
         val rows = elements.maxOf { it.y + it.h }.coerceAtLeast(4)
         // When the first of several readings names itself, a title would only repeat it.
         val header = elements.size == 1 || !elements[0].showLabel
-        return WidgetDesign(name = name, showHeader = header, grid = Grid(columns, rows), theme = Theme(light = palette.light, dark = palette.dark), backdrop = backdrop, elements = elements)
+        return WidgetDesign(name = name, showHeader = header, grid = Grid(columns, rows), theme = Theme(light = palette.light, dark = palette.dark), backdrop = backdrop,
+            // Shared designs never mirror, but an automatic card starts where its reader starts.
+            elements = if (rtl) elements.map { it.copy(x = columns - it.x - it.w) } else elements)
     }
 }
