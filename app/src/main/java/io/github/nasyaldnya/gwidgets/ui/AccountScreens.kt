@@ -148,14 +148,14 @@ fun ConnectScreen(model: AppModel, onClose: () -> Unit, onDone: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Text(stringResource(R.string.con_text), style = MaterialTheme.typography.bodyLarge, color = ink.muted)
             Panel {
-                listOf(R.string.con_step1, R.string.con_step2, R.string.con_step3).forEachIndexed { i, step ->
+                PrimaryButton(stringResource(R.string.con_open), Modifier.fillMaxWidth(), Glyph.OPEN) {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEY_PAGE))) }.onFailure { Toast.makeText(context, KEY_PAGE, Toast.LENGTH_LONG).show() }
+                }
+                listOf(R.string.con_step1, R.string.con_step2, R.string.con_step3, R.string.con_step4, R.string.con_step5).forEachIndexed { i, step ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Box(Modifier.size(28.dp).clip(CircleShape).background(ink.raised), contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.labelLarge) }
                         Text(stringResource(step), style = MaterialTheme.typography.bodyLarge)
                     }
-                }
-                QuietButton(stringResource(R.string.con_open), Modifier.fillMaxWidth(), Glyph.OPEN) {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KEY_PAGE))) }.onFailure { Toast.makeText(context, KEY_PAGE, Toast.LENGTH_LONG).show() }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -246,6 +246,11 @@ fun SettingsScreen(model: AppModel, state: SettingsState, nav: Navigator, onLang
                     onLanguage()
                 }
             }
+        }
+        // Phones offer lock screen widgets from Android 16.
+        if (Build.VERSION.SDK_INT >= 36) Panel {
+            Text(stringResource(R.string.set_lock), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.set_lock_text), style = MaterialTheme.typography.bodyMedium, color = ink.muted)
         }
         Panel {
             Text(stringResource(R.string.set_battery), style = MaterialTheme.typography.titleMedium)

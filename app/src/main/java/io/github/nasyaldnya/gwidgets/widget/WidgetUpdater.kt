@@ -2,6 +2,8 @@ package io.github.nasyaldnya.gwidgets.widget
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -14,6 +16,7 @@ import io.github.nasyaldnya.gwidgets.R
 import io.github.nasyaldnya.gwidgets.app
 import io.github.nasyaldnya.gwidgets.data.Mode
 import io.github.nasyaldnya.gwidgets.data.SyncError
+import io.github.nasyaldnya.gwidgets.design.Templates
 import io.github.nasyaldnya.gwidgets.design.ThemeMode
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
 import io.github.nasyaldnya.gwidgets.localized
@@ -21,10 +24,11 @@ import io.github.nasyaldnya.gwidgets.metrics.Reading
 import io.github.nasyaldnya.gwidgets.render.RenderRequest
 import io.github.nasyaldnya.gwidgets.render.Rendered
 import io.github.nasyaldnya.gwidgets.render.Renderer
-import io.github.nasyaldnya.gwidgets.systemDark
 import io.github.nasyaldnya.gwidgets.ui.MainActivity
+import io.github.nasyaldnya.gwidgets.ui.aspect
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -33,7 +37,45 @@ import kotlin.math.sqrt
 class WidgetUpdater(private val context: Context) {
     private val lock = Mutex()
 
-    suspend fun updateAll() = update(context.app.repository.installedIds())
+    suspend fun updateAll() {
+        update(context.app.repository.installedIds())
+        refreshPreviews()
+    }
+
+    /**
+     * Shows the user's own readings in the launcher's widget list (Android 15+).
+     * Android allows about two changes an hour, so this runs only when the day, language or available readings change.
+     */
+    suspend fun refreshPreviews() = lock.withLock {
+        if (Build.VERSION.SDK_INT < 35) return@withLock
+        val state = context.app.settings.now
+        val readings = context.app.repository.currentReadings()
+        // Without readings the static picture says more than empty cards.
+        if (state.mode == Mode.OFF || readings.isEmpty()) return@withLock
+        val key = listOf(state.mode, state.language ?: context.resources.configuration.locales[0].language, LocalDate.now(), readings.size).joinToString("|")
+        val manager = AppWidgetManager.getInstance(context)
+        val providers = WidgetProvider.templates.mapKeys { ComponentName(context, it.key) }
+        // After an app update Android keeps the previews but stops telling launchers about them.
+        val announced = manager.getInstalledProvidersForPackage(context.packageName, null).all { it.generatedPreviewCategories and PREVIEW_PLACES == PREVIEW_PLACES }
+        if (key == state.previewKey && announced) return@withLock
+        val localized = context.localized()
+        val renderer = Renderer(localized)
+        val shown = providers.map { (provider, template) ->
+            val design = Templates[template]!!.design(localized)
+            val width = if (design.aspect > 1.4f || design.grid.rows > 6) 320f else 170f
+            manager.setWidgetPreview(provider, PREVIEW_PLACES, views(PREVIEW, design, readings, renderer, localized, listOf(SizeF(width, width / design.aspect))))
+        }
+        // A refused preview is tried again on the next update.
+        if (shown.all { it }) context.app.settings.update { it.copy(previewKey = key) }
+    }
+
+    /** Called when an account goes away, so its readings do not stay visible in the widget list. */
+    suspend fun clearPreviews() = lock.withLock {
+        if (Build.VERSION.SDK_INT < 35) return@withLock
+        val manager = AppWidgetManager.getInstance(context)
+        WidgetProvider.templates.keys.forEach { manager.removeWidgetPreview(ComponentName(context, it), PREVIEW_PLACES) }
+        context.app.settings.update { it.copy(previewKey = null) }
+    }
 
     suspend fun update(ids: List<Int>) = lock.withLock {
         if (ids.isEmpty()) return@withLock
@@ -50,18 +92,16 @@ class WidgetUpdater(private val context: Context) {
     /** What the launcher shows while asking the user to place [design]. */
     suspend fun preview(design: WidgetDesign, width: Float, height: Float): RemoteViews {
         val localized = context.localized()
-        return views(0, design, context.app.repository.currentReadings(), Renderer(localized), localized, listOf(SizeF(width, height)))
+        return views(PREVIEW, design, context.app.repository.currentReadings(), Renderer(localized), localized, listOf(SizeF(width, height)))
     }
 
-    /** Portrait first. Android 12 reports exact sizes, older versions a range. */
+    /** Launchers normally report exact sizes. Those that do not still report a range, portrait first. */
     private fun sizes(manager: AppWidgetManager, id: Int): List<SizeF> {
         val options = manager.getAppWidgetOptions(id)
-        if (Build.VERSION.SDK_INT >= 31) {
-            @Suppress("DEPRECATION")
-            options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
-                ?.filter { it.width >= 40 && it.height >= 40 }?.distinct()?.takeIf { it.isNotEmpty() }
-                ?.let { list -> return list.sortedBy { it.width / it.height }.take(2) }
-        }
+        @Suppress("DEPRECATION")
+        options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            ?.filter { it.width >= 40 && it.height >= 40 }?.distinct()?.takeIf { it.isNotEmpty() }
+            ?.let { list -> return list.sortedBy { it.width / it.height }.take(2) }
         val info = manager.getAppWidgetInfo(id)
         val density = context.resources.displayMetrics.density
         fun option(key: String, fallback: Int?) = options.getInt(key).takeIf { it > 0 }?.toFloat() ?: ((fallback ?: 0) / density).takeIf { it > 0 } ?: 160f
@@ -72,11 +112,11 @@ class WidgetUpdater(private val context: Context) {
 
     private fun views(id: Int, design: WidgetDesign, readings: Map<String, Reading>, renderer: Renderer, localized: Context, wanted: List<SizeF>): RemoteViews {
         val metrics = context.resources.displayMetrics
-        // Android 12+ can swap a light and a dark bitmap by itself when the theme changes.
+        // Android swaps a light and a dark bitmap by itself when the theme changes.
         val themes = when (design.theme.mode) {
             ThemeMode.LIGHT -> listOf(false)
             ThemeMode.DARK -> listOf(true)
-            ThemeMode.SYSTEM -> if (Build.VERSION.SDK_INT >= 31) listOf(false, true) else listOf(context.systemDark())
+            ThemeMode.SYSTEM -> listOf(false, true)
         }
         // Android rejects updates whose bitmaps exceed 1.5 screens. Stay well below that.
         val budget = metrics.widthPixels.toLong() * metrics.heightPixels * 4 * 0.9
@@ -86,13 +126,14 @@ class WidgetUpdater(private val context: Context) {
 
         fun forSize(size: SizeF): RemoteViews {
             val drawn = themes.map { dark -> draw(design, readings, renderer, size, scale, dark, localized) }
-            return RemoteViews(context.packageName, R.layout.widget).apply {
-                if (drawn.size == 2 && Build.VERSION.SDK_INT >= 31) {
+            return RemoteViews(context.packageName, if (id == PREVIEW) R.layout.widget_preview else R.layout.widget).apply {
+                if (drawn.size == 2) {
                     setIcon(R.id.image, "setImageIcon", Icon.createWithBitmap(drawn[0].bitmap), Icon.createWithBitmap(drawn[1].bitmap))
                 } else {
                     setImageViewBitmap(R.id.image, drawn[0].bitmap)
                 }
                 setContentDescription(R.id.image, drawn[0].description)
+                if (id == PREVIEW) return@apply
                 setOnClickPendingIntent(R.id.image, open(id))
                 val rtl = localized.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
                 for ((view, shown) in listOf(R.id.refresh_left to rtl, R.id.refresh_right to !rtl)) {
@@ -102,11 +143,7 @@ class WidgetUpdater(private val context: Context) {
                 }
             }
         }
-        return when {
-            sizes.size == 1 -> forSize(sizes[0])
-            Build.VERSION.SDK_INT >= 31 -> RemoteViews(sizes.associateWith(::forSize))
-            else -> RemoteViews(forSize(sizes[1]), forSize(sizes[0]))
-        }
+        return if (sizes.size == 1) forSize(sizes[0]) else RemoteViews(sizes.associateWith(::forSize))
     }
 
     private fun draw(design: WidgetDesign, readings: Map<String, Reading>, renderer: Renderer, size: SizeF, scale: Float, dark: Boolean, localized: Context): Rendered {
@@ -117,7 +154,7 @@ class WidgetUpdater(private val context: Context) {
             state.mode == Mode.GARMIN && state.error == SyncError.KEY_REJECTED -> localized.getString(R.string.reconnect)
             else -> null
         }
-        val radius = if (Build.VERSION.SDK_INT >= 31) context.resources.getDimension(android.R.dimen.system_app_widget_background_radius) * scale else 24 * density
+        val radius = context.resources.getDimension(android.R.dimen.system_app_widget_background_radius) * scale
         return renderer.render(
             RenderRequest(
                 design, readings, (size.width * density).roundToInt(), (size.height * density).roundToInt(), density,
@@ -138,4 +175,10 @@ class WidgetUpdater(private val context: Context) {
         Intent(context, RefreshReceiver::class.java).setData(Uri.parse("gwidgets://refresh/$id")),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private companion object {
+        /** Not a widget id: Android starts them at 1. */
+        const val PREVIEW = 0
+        const val PREVIEW_PLACES = AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
+    }
 }

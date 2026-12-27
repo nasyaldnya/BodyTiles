@@ -152,10 +152,12 @@
     <string name="wel_demo">جرّب ببيانات تجريبية</string>
     <string name="con_title">اربط Garmin</string>
     <string name="con_text">تعطي Garmin كل شخص مفتاحًا خاصًا. يستخدمه التطبيق لقراءة بياناتك مباشرة، بدون أي خادم بيننا.</string>
-    <string name="con_step1">افتح صفحة المفتاح وسجّل دخولك في Garmin</string>
-    <string name="con_step2">اختر Create Key ثم انسخ المفتاح</string>
-    <string name="con_step3">ألصقه هنا</string>
-    <string name="con_open">افتح صفحة المفتاح</string>
+    <string name="con_step1">سجّل دخولك بحساب Garmin في الصفحة</string>
+    <string name="con_step2">اختر Create Key ووافق على الشروط</string>
+    <string name="con_step3">حدد مدة الصلاحية ثم اختر Create</string>
+    <string name="con_step4">انسخ المفتاح مباشرة، لأن Garmin تعرضه مرة واحدة فقط</string>
+    <string name="con_step5">ارجع إلى هنا واضغط زر اللصق</string>
+    <string name="con_open">افتح إعدادات المفتاح في Garmin</string>
     <string name="con_key">المفتاح الشخصي</string>
     <string name="con_paste">لصق</string>
     <string name="con_validity">ما مدة صلاحية المفتاح؟</string>
@@ -207,4 +209,6 @@
     <string name="reminder_title">مفتاح Garmin ينتهي قريبًا</string>
     <string name="reminder_text">أنشئ مفتاحًا جديدًا حتى تستمر الودجتات في التحديث.</string>
     <string name="key_expired">انتهى مفتاح Garmin.</string>
+    <string name="set_lock">شاشة القفل</string>
+    <string name="set_lock_text">إذا كان جوالك يدعم ودجتات شاشة القفل فستجد GWidgets في قائمتها. من يمسك جوالك يرى هذه القراءات دون فتحه.</string>
 </resources>

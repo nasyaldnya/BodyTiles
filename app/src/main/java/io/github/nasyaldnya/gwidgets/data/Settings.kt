@@ -23,6 +23,8 @@ data class SettingsState(
     val lastSuccess: Long,
     val lastAttempt: Long,
     val error: SyncError?,
+    /** What the launcher's widget list currently shows. */
+    val previewKey: String?,
 )
 
 /** Preferences are read while an Activity attaches, which needs a synchronous store. No secrets live here. */
@@ -46,6 +48,7 @@ class Settings(context: Context) {
             putLong("blockedUntil", next.blockedUntil)
             putLong("lastSuccess", next.lastSuccess)
             putLong("lastAttempt", next.lastAttempt)
+            putString("previewKey", next.previewKey)
             putString("error", next.error?.name)
         }
         flow.value = next
@@ -62,6 +65,7 @@ class Settings(context: Context) {
         blockedUntil = prefs.getLong("blockedUntil", 0),
         lastSuccess = prefs.getLong("lastSuccess", 0),
         lastAttempt = prefs.getLong("lastAttempt", 0),
+        previewKey = prefs.getString("previewKey", null),
         error = SyncError.entries.firstOrNull { it.name == prefs.getString("error", null) },
     )
 

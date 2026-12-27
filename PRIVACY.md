@@ -5,7 +5,7 @@
 - تُحفظ آخر القراءات على الجوال فقط، لتعمل الودجتات دون اتصال.
 - «فصل الحساب» يمسح المفتاح والقراءات. و«حذف كل بياناتي» يمسح التصاميم أيضًا.
 - ملف التصميم المصدَّر يحوي التخطيط والألوان وما كتبته من نصوص. راجع النصوص قبل مشاركته.
-- يظهر على الشاشة الرئيسية ما تضعه أنت فيها، ويراه من يرى شاشتك.
+- ما تضعه في الشاشة الرئيسية أو شاشة القفل يراه من يرى جوالك. وتظهر أحدث قراءاتك أيضًا في قائمة الودجتات على أندرويد 15 فأحدث، وتُمسح عند فصل الحساب.
 
 ---
 
@@ -14,4 +14,4 @@
 - The latest readings are stored on the phone only, so widgets work offline.
 - "Disconnect" erases the key and readings. "Delete all my data" also erases your designs.
 - An exported design holds the layout, colours and any text you typed. Check that text before sharing.
-- Whatever you place on the home screen can be seen by anyone who sees your screen.
+- Whatever you place on the home or lock screen can be seen by anyone who sees your phone. On Android 15 and later your latest readings also appear in the widget list, and are removed when you disconnect.

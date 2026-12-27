@@ -31,7 +31,7 @@ object Pinning {
         val done = PendingIntent.getBroadcast(
             context, 0, Intent(context, PinReceiver::class.java).setData(Uri.parse("gwidgets://pin/$ticket")),
             // The launcher adds the widget id to this intent, so it must be mutable.
-            (if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0) or PendingIntent.FLAG_UPDATE_CURRENT,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val width = if (ratio > 1.4f || design.grid.rows > 6) 320f else 170f
         val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, context.app.widgets.preview(design, width, width / ratio)) }

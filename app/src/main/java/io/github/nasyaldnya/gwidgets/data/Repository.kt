@@ -69,12 +69,14 @@ class Repository(private val context: Context, private val dao: AppDao, private 
 
     suspend fun connect(apiKey: String, expiry: LocalDate?) {
         engine.connect(apiKey, UUID.randomUUID().toString(), expiry?.toEpochDay())
+        context.app.widgets.clearPreviews()
         refreshSchedule()
     }
 
     suspend fun disconnect(next: Mode) {
         context.app.scheduler.cancelSync()
         engine.disconnect(next)
+        context.app.widgets.clearPreviews()
         refreshSchedule()
         context.app.widgets.updateAll()
     }

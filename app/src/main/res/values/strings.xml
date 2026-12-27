@@ -152,10 +152,12 @@
     <string name="wel_demo">Explore with demo readings</string>
     <string name="con_title">Connect Garmin</string>
     <string name="con_text">Garmin gives each person a private key. The app uses it to read your data directly, with no server in between.</string>
-    <string name="con_step1">Open the key page and sign in to Garmin</string>
-    <string name="con_step2">Choose Create Key and copy it</string>
-    <string name="con_step3">Paste it here</string>
-    <string name="con_open">Open the key page</string>
+    <string name="con_step1">Sign in to your Garmin account on that page</string>
+    <string name="con_step2">Choose Create Key and accept the terms</string>
+    <string name="con_step3">Pick how long it lasts, then choose Create</string>
+    <string name="con_step4">Copy the key straight away: Garmin shows it only once</string>
+    <string name="con_step5">Come back here and tap the paste button</string>
+    <string name="con_open">Open Garmin key settings</string>
     <string name="con_key">Personal API key</string>
     <string name="con_paste">Paste</string>
     <string name="con_validity">How long is the key valid?</string>
@@ -207,4 +209,6 @@
     <string name="reminder_title">Your Garmin key expires soon</string>
     <string name="reminder_text">Create a new key to keep your widgets up to date.</string>
     <string name="key_expired">Your Garmin key has expired.</string>
+    <string name="set_lock">Lock screen</string>
+    <string name="set_lock_text">If your phone offers lock screen widgets, GWidgets appears in its list. Anyone who picks up the phone can see those readings without unlocking it.</string>
 </resources>

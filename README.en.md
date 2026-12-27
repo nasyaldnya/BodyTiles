@@ -15,8 +15,8 @@ The screenshots use demo data.
 
 ## Use
 
-1. Install the app (Android 8 or later) and try it with demo data.
-2. Create your key on [Garmin's Personal API page](https://developer.garmin.com/gc-developer-program/personal/personal-api/). The key is personal, so do not share it.
+1. Install the app (Android 12 or later) and try it with demo data.
+2. Open [Garmin key settings](https://connect.garmin.com/app/settings/personalApiToken), choose Create Key, and copy the key straight away: it is shown only once. The key is personal, so do not share it.
 3. Paste it under "Connect Garmin" and pick how long it lasts. The app reminds you a week before it expires.
 
 ## Status

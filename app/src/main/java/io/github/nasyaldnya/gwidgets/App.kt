@@ -36,7 +36,10 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        scope.launch { repository.refreshSchedule() }
+        scope.launch {
+            repository.refreshSchedule()
+            widgets.refreshPreviews()
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

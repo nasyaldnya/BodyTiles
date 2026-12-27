@@ -24,7 +24,7 @@ abstract class WidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, ids: IntArray) = background(context) { context.app.repository.uninstall(ids.toList()) }
 
     companion object {
-        private val templates: Map<Class<out WidgetProvider>, String> =
+        val templates: Map<Class<out WidgetProvider>, String> =
             mapOf(SmallWidget::class.java to "tide", WideWidget::class.java to "today", LargeWidget::class.java to "morning")
 
         /** Ids of widgets on the home screen, each with the template its picker entry starts from. */
