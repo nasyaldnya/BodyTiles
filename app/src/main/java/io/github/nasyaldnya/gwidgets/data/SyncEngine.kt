@@ -1,0 +1,140 @@
+package io.github.nasyaldnya.gwidgets.data
+
+import io.github.nasyaldnya.gwidgets.metrics.Reading
+import io.github.nasyaldnya.gwidgets.metrics.Source
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.min
+
+/** Decides which requests are worth making. Pure, so every rule can be tested. */
+object SyncRules {
+    const val RECHECK_UNCHANGED = 3 * 60 * 60 * 1000L
+    const val RECHECK_UNKNOWN = 2 * 60 * 60 * 1000L
+    /** Fitness age, weight and VO2 max move slowly. */
+    const val RECHECK_SLOW = 12 * 60 * 60 * 1000L
+    const val MANUAL_GAP = 60 * 1000L
+
+    private val slow = setOf(Source.VO2_MAX, Source.FITNESS_AGE, Source.WEIGHT)
+
+    /** The summary is always requested first because it reveals whether the watch has synced. */
+    fun isDue(source: Source, row: SourceRow?, watchSync: Long?, today: LocalDate, now: Long, manual: Boolean): Boolean {
+        if (manual || row == null || row.failed || row.lastSuccess == 0L || row.day != today.toString()) return true
+        val age = now - row.lastSuccess
+        // A clock moved backwards must not freeze updates.
+        if (age < 0) return true
+        if (source in slow) return age >= RECHECK_SLOW
+        if (watchSync == null) return age >= RECHECK_UNKNOWN
+        return watchSync != row.seenSync || age >= RECHECK_UNCHANGED
+    }
+}
+
+sealed interface SyncResult {
+    data object Done : SyncResult
+    data object Skipped : SyncResult
+    data class Failed(val error: SyncError) : SyncResult
+}
+
+/** Runs one shared round of requests for every widget and dashboard card that needs data. */
+class SyncEngine(
+    private val dao: AppDao,
+    private val settings: Settings,
+    private val credentials: CredentialStore,
+    private val client: GarminClient,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val parser = GarminParser(zone)
+    private val round = Mutex()
+    /** Held while writing, so a disconnect cannot interleave with a late response. */
+    private val writes = Mutex()
+
+    suspend fun sync(needed: Set<Source>, manual: Boolean): SyncResult {
+        // A second caller waits for the running round and then finds nothing left to do.
+        val asked = now()
+        return round.withLock {
+            val state = settings.now
+            if (state.mode != Mode.GARMIN || needed.isEmpty() || state.error == SyncError.KEY_REJECTED) return@withLock SyncResult.Skipped
+            if (now() < state.blockedUntil) return@withLock SyncResult.Failed(SyncError.LIMITED)
+            if (manual && now() - state.lastAttempt in 0 until SyncRules.MANUAL_GAP && state.error == null) return@withLock SyncResult.Skipped
+            if (state.lastSuccess > asked) return@withLock SyncResult.Skipped
+            val session = credentials.read()?.session ?: return@withLock SyncResult.Skipped
+            settings.update { it.copy(lastAttempt = now()) }
+            run(needed, manual, session)
+        }
+    }
+
+    private suspend fun run(needed: Set<Source>, manual: Boolean, session: String): SyncResult {
+        val today = Instant.ofEpochMilli(now()).atZone(zone()).toLocalDate()
+        val rows = dao.sources().associateBy { it.source }
+        var partial: SyncError? = null
+        var watchSync: Long? = null
+        try {
+            val order = listOf(Source.SUMMARY) + (needed - Source.SUMMARY).sortedBy { it.ordinal }
+            for (source in order) {
+                val row = rows[source.name]
+                if (source != Source.SUMMARY && !SyncRules.isDue(source, row, watchSync, today, now(), manual)) continue
+                try {
+                    val json = client.get(parser.path(source, today))
+                    if (source == Source.SUMMARY) watchSync = parser.syncTime(json)
+                    var found = parser.parse(source, json, today, watchSync, now())
+                    // Before the watch uploads last night, the most recent night is still yesterday's.
+                    if (found.isEmpty() && (source == Source.SLEEP || source == Source.HRV) && (row == null || row.lastSuccess == 0L)) {
+                        val previous = today.minusDays(1)
+                        found = parser.parse(source, client.get(parser.path(source, previous)), previous, watchSync, now())
+                    }
+                    save(session, SourceRow(source.name, now(), watchSync, today.toString()), found) ?: return SyncResult.Skipped
+                } catch (e: GarminException.Server) {
+                    // One broken endpoint must not hide the others.
+                    partial = SyncError.SERVER
+                    save(session, (row ?: SourceRow(source.name, 0, null, today.toString())).copy(failed = true), emptyMap()) ?: return SyncResult.Skipped
+                }
+            }
+        } catch (_: GarminException.KeyRejected) {
+            return fail(session, SyncError.KEY_REJECTED)
+        } catch (e: GarminException.RateLimited) {
+            val fallback = now() + 30 * 60 * 1000L
+            settings.update { it.copy(blockedUntil = min(e.retryAt ?: fallback, now() + 24 * 60 * 60 * 1000L)) }
+            return fail(session, SyncError.LIMITED)
+        } catch (_: GarminException.Offline) {
+            return fail(session, SyncError.OFFLINE)
+        } catch (_: GarminException.NotConnected) {
+            return SyncResult.Skipped
+        }
+        partial?.let { return fail(session, it) }
+        settings.update { it.copy(lastSuccess = now(), error = null) }
+        return SyncResult.Done
+    }
+
+    private fun fail(session: String, error: SyncError): SyncResult {
+        if (credentials.read()?.session != session) return SyncResult.Skipped
+        settings.update { it.copy(error = error) }
+        return SyncResult.Failed(error)
+    }
+
+    /** Returns null when the account changed while the request was in flight. */
+    private suspend fun save(session: String, row: SourceRow, readings: Map<String, Reading>): Unit? = writes.withLock {
+        if (credentials.read()?.session != session) return null
+        if (readings.isNotEmpty()) dao.saveReadings(readings.map { (id, r) -> ReadingRow(id, Json.encodeToString(Reading.serializer(), r)) })
+        dao.saveSource(row)
+    }
+
+    /** Verifies the key first, then swaps accounts so that no old measurement survives. */
+    suspend fun connect(apiKey: String, session: String, keyExpiryDay: Long?) {
+        val (token, expiresAt) = client.exchange(apiKey)
+        writes.withLock {
+            credentials.write(Credentials(apiKey, session, token, expiresAt))
+            dao.clearMeasurements()
+            settings.update { it.copy(mode = Mode.GARMIN, onboarded = true, keyExpiryDay = keyExpiryDay, error = null, blockedUntil = 0, lastSuccess = 0, lastAttempt = 0) }
+        }
+    }
+
+    suspend fun disconnect(next: Mode) = writes.withLock {
+        credentials.clear()
+        dao.clearMeasurements()
+        settings.update { it.copy(mode = next, keyExpiryDay = null, error = null, blockedUntil = 0, lastSuccess = 0, lastAttempt = 0) }
+    }
+}
