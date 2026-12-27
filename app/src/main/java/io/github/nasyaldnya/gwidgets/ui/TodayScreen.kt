@@ -101,6 +101,8 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
     val haptics = LocalHapticFeedback.current
     var dragged by remember { mutableStateOf<String?>(null) }
     var center by remember { mutableStateOf(Offset.Zero) }
+    /** Where inside the card the finger landed, so the card stays under it. */
+    var grab by remember { mutableStateOf(Offset.Zero) }
     var edge by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(edge) {
         while (edge != 0f) {
@@ -124,6 +126,7 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
                             }?.let {
                                 dragged = it.key as String
                                 center = at + Offset(0f, scroll.toFloat())
+                                grab = center - it.offset.toOffset()
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             }
                         },
@@ -164,7 +167,11 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
                 val lifted = card.id == dragged
                 CardView(
                     card,
-                    Modifier.animateItem().zIndex(if (lifted) 1f else 0f).graphicsLayer {
+                    (if (lifted) Modifier else Modifier.animateItem()).zIndex(if (lifted) 1f else 0f).graphicsLayer {
+                        if (lifted) grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == card.id }?.let {
+                            translationX = center.x - grab.x - it.offset.x
+                            translationY = center.y - grab.y - it.offset.y
+                        }
                         val scale = if (lifted) 1.04f else if (arranging) 0.97f else 1f
                         scaleX = scale
                         scaleY = scale

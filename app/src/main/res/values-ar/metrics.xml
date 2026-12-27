@@ -10,7 +10,7 @@
     <string name="m_stress">متوسط التوتر</string>
     <string name="s_stress">التوتر</string>
     <string name="m_calories">السعرات النشطة</string>
-    <string name="s_calories">نشطة</string>
+    <string name="s_calories">السعرات</string>
     <string name="m_distance">المسافة</string>
     <string name="s_distance">المسافة</string>
     <string name="m_floors">الطوابق</string>
@@ -66,7 +66,7 @@
     <string name="u_minute">د</string>
     <string name="u_second">ث</string>
     <string name="u_ms">م.ث</string>
-    <string name="u_breaths">/د</string>
+    <string name="u_breaths">نفس/د</string>
     <string name="u_percent" formatted="false">%</string>
     <string name="u_years">سنة</string>
     <string name="u_kg">كجم</string>
@@ -91,8 +91,8 @@
     <string name="hrv_poor">ضعيف</string>
     <string name="hrv_none">يبني نطاقك المعتاد</string>
     <string name="usual">ضمن معدلك</string>
-    <string name="above_usual">أعلى من معدلك بـ %s</string>
-    <string name="below_usual">أقل من معدلك بـ %s</string>
+    <string name="above_usual">أعلى بـ %s</string>
+    <string name="below_usual">أقل بـ %s</string>
     <string name="stage_deep">عميق</string>
     <string name="stage_light">خفيف</string>
     <string name="stage_rem">حالم</string>

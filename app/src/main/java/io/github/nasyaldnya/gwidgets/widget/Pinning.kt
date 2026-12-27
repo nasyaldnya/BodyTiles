@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import io.github.nasyaldnya.gwidgets.app
 import io.github.nasyaldnya.gwidgets.data.EditTarget
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
@@ -32,7 +33,9 @@ object Pinning {
             // The launcher adds the widget id to this intent, so it must be mutable.
             (if (android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0) or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, provider), null, done)
+        val width = if (ratio > 1.4f || design.grid.rows > 6) 320f else 170f
+        val extras = Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, context.app.widgets.preview(design, width, width / ratio)) }
+        return AppWidgetManager.getInstance(context).requestPinAppWidget(ComponentName(context, provider), extras, done)
     }
 }
 

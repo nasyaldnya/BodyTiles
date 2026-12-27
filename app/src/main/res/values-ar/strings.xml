@@ -72,7 +72,7 @@
     <string name="duplicate">نسخ</string>
     <string name="delete">حذف</string>
     <string name="export">تصدير ملف</string>
-    <string name="to_dashboard">أضف إلى صفحة اليوم</string>
+    <string name="to_dashboard">أضف لصفحتي</string>
     <string name="added">أُضيف</string>
     <string name="delete_title">حذف "%s"؟</string>
     <string name="delete_text">تحتفظ الودجتات المثبتة بنسختها.</string>

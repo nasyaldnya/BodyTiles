@@ -30,7 +30,7 @@ object Cards {
         "distance.today" to CardSize.SMALL, "intensity.today" to CardSize.SMALL,
         "vo2max.latest" to CardSize.SMALL, "fitnessAge.latest" to CardSize.SMALL,
         "oxygen.average" to CardSize.SMALL, "breathing.average" to CardSize.SMALL,
-        "weight.latest" to CardSize.SMALL,
+        "weight.latest" to CardSize.WIDE,
     )
 
     fun design(metric: MetricDefinition, size: CardSize, name: String, palette: Palette): WidgetDesign {
@@ -62,12 +62,16 @@ object Cards {
             }
             size == CardSize.SMALL && metric.hasBand -> single(ElementType.PLUMB)
             size == CardSize.SMALL && metric.id == "heart.resting" -> single(ElementType.VERNIER)
-            size == CardSize.SMALL && metric.canShowProgress -> if (metric.hasGoal) single(ElementType.RING) else single(ElementType.GRAIN)
+            size == CardSize.SMALL && metric.canShowProgress -> if (metric.hasGoal) listOf(e("a", ElementType.RING, metric.id, 0, 0, 4, 4).copy(align = Align.CENTER)) else single(ElementType.GRAIN)
+            metric.id == "calories.active" && size == CardSize.SMALL ->
+                listOf(e("a", ElementType.VALUE, metric.id, 0, 0, 4, 2, label = false), e("b", ElementType.SKYLINE, "calories.days", 0, 2, 4, 2, label = false))
             size != CardSize.SMALL && history != null -> single(if (metric.hasBand || metric.id == "heart.resting") ElementType.LINE else ElementType.SKYLINE, history)
             else -> single(ElementType.VALUE)
         }
         val columns = elements.maxOf { it.x + it.w }
         val rows = elements.maxOf { it.y + it.h }.coerceAtLeast(4)
-        return WidgetDesign(name = name, grid = Grid(columns, rows), theme = Theme(light = palette.light, dark = palette.dark), backdrop = backdrop, elements = elements)
+        // The sleep card names each of its readings, so a title would only repeat them.
+        val header = !(metric.id.startsWith("sleep") && elements.size > 1)
+        return WidgetDesign(name = name, showHeader = header, grid = Grid(columns, rows), theme = Theme(light = palette.light, dark = palette.dark), backdrop = backdrop, elements = elements)
     }
 }

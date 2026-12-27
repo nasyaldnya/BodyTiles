@@ -58,12 +58,14 @@ import io.github.nasyaldnya.gwidgets.design.Cards
 import io.github.nasyaldnya.gwidgets.metrics.Family
 import io.github.nasyaldnya.gwidgets.metrics.Formatter
 import io.github.nasyaldnya.gwidgets.metrics.MetricDefinition
+import io.github.nasyaldnya.gwidgets.metrics.MetricUnit
 import io.github.nasyaldnya.gwidgets.metrics.Metrics
 import io.github.nasyaldnya.gwidgets.metrics.Reading
 import io.github.nasyaldnya.gwidgets.metrics.Workout
 import io.github.nasyaldnya.gwidgets.render.Renderer
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlin.math.roundToInt
 
 /** The story behind one reading: today, its history, and what it means. */
 @Composable
@@ -125,27 +127,29 @@ private fun History(metric: MetricDefinition, reading: Reading, f: Formatter) {
     var picked by remember(days) { mutableStateOf<Int?>(null) }
     val end = runCatching { LocalDate.parse(reading.day) }.getOrDefault(today(LocalLive.current.now))
     fun date(i: Int) = end.minusDays(series.lastIndex - i.toLong())
+    // An average of whole numbers does not deserve a decimal.
+    fun plain(v: Double) = f.plain(if (metric.unit == MetricUnit.NONE) v.roundToInt().toDouble() else v, metric.unit)
     val known = series.filterNotNull()
     if (known.isEmpty()) return Text(stringResource(R.string.no_history), color = ink.muted)
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            val index = picked
-            Text(
-                if (index == null) stringResource(R.string.average) else f.date(date(index), "EEEE d MMMM"),
-                color = ink.muted, style = MaterialTheme.typography.bodyMedium,
-            )
-            val value = if (index == null) known.average() else series.getOrNull(index)
-            Text(value?.let { f.plain(it, metric.unit) } ?: stringResource(R.string.no_data), style = MaterialTheme.typography.headlineSmall)
-        }
+    Text(stringResource(metric.name), style = MaterialTheme.typography.titleMedium)
+    Column {
+        val index = picked
+        Text(
+            if (index == null) stringResource(R.string.average) else f.date(date(index), "EEEE d MMMM"),
+            color = ink.muted, style = MaterialTheme.typography.bodyMedium,
+        )
+        val value = if (index == null) known.average() else series.getOrNull(index)
+        Text(value?.let(::plain) ?: stringResource(R.string.no_data), style = MaterialTheme.typography.headlineSmall)
     }
     Choices(listOf(7 to stringResource(R.string.days_7), 28 to stringResource(R.string.days_28)), days) { days = it }
 
-    val bars = metric.id in setOf("steps.days", "calories.days", "sleep.days", "sleepScore.days")
+    // Heart metrics never approach zero, so a line on a close scale tells more than bars.
+    val bars = metric.id != "hrv.days" && metric.id != "resting.days"
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall
-    val summary = "${stringResource(metric.name)}. ${stringResource(R.string.average)} ${f.plain(known.average(), metric.unit)}, " +
-        "${stringResource(R.string.lowest)} ${f.plain(known.min(), metric.unit)}, ${stringResource(R.string.highest)} ${f.plain(known.max(), metric.unit)}"
+    val summary = "${stringResource(metric.name)}. ${stringResource(R.string.average)} ${plain(known.average())}, " +
+        "${stringResource(R.string.lowest)} ${plain(known.min())}, ${stringResource(R.string.highest)} ${plain(known.max())}"
     Canvas(
         Modifier.fillMaxWidth().height(210.dp).semantics { contentDescription = summary }.pointerInput(days) {
             awaitEachGesture {
@@ -179,8 +183,8 @@ private fun History(metric: MetricDefinition, reading: Reading, f: Formatter) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Stat(stringResource(R.string.lowest), f.plain(known.min(), metric.unit), Modifier.weight(1f))
-        Stat(stringResource(R.string.highest), f.plain(known.max(), metric.unit), Modifier.weight(1f))
+        Stat(stringResource(R.string.lowest), plain(known.min()), Modifier.weight(1f))
+        Stat(stringResource(R.string.highest), plain(known.max()), Modifier.weight(1f))
         when {
             metric.hasBand && reading.low != null && reading.high != null ->
                 Stat(stringResource(R.string.usual_range), "\u2066${f.whole(reading.low)}\u2013${f.whole(reading.high)}\u2069", Modifier.weight(1.2f))
@@ -324,4 +328,4 @@ fun WorkoutScreen(id: Long?, nav: Navigator) {
     }
 }
 
-private val unitSeconds = io.github.nasyaldnya.gwidgets.metrics.MetricUnit.SECONDS
+private val unitSeconds = MetricUnit.SECONDS

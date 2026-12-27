@@ -47,6 +47,12 @@ class WidgetUpdater(private val context: Context) {
         }
     }
 
+    /** What the launcher shows while asking the user to place [design]. */
+    suspend fun preview(design: WidgetDesign, width: Float, height: Float): RemoteViews {
+        val localized = context.localized()
+        return views(0, design, context.app.repository.currentReadings(), Renderer(localized), localized, listOf(SizeF(width, height)))
+    }
+
     /** Portrait first. Android 12 reports exact sizes, older versions a range. */
     private fun sizes(manager: AppWidgetManager, id: Int): List<SizeF> {
         val options = manager.getAppWidgetOptions(id)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -37,6 +38,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,10 +61,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import io.github.nasyaldnya.gwidgets.R
@@ -73,6 +78,7 @@ import io.github.nasyaldnya.gwidgets.design.DesignCodec
 import io.github.nasyaldnya.gwidgets.design.EditorState
 import io.github.nasyaldnya.gwidgets.design.Element
 import io.github.nasyaldnya.gwidgets.design.ElementType
+import io.github.nasyaldnya.gwidgets.design.Grid
 import io.github.nasyaldnya.gwidgets.design.Palettes
 import io.github.nasyaldnya.gwidgets.design.ThemeMode
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
@@ -249,21 +255,6 @@ private val typeNames = mapOf(
     ElementType.RIBBON to R.string.ty_ribbon, ElementType.LINE to R.string.ty_line, ElementType.SKYLINE to R.string.ty_skyline, ElementType.WORKOUT to R.string.ty_workout,
 )
 
-private fun typeGlyph(type: ElementType) = when (type) {
-    ElementType.VALUE -> Glyph.AGE
-    ElementType.TEXT -> Glyph.TEXT
-    ElementType.ICON -> Glyph.HEART
-    ElementType.RING -> Glyph.RING
-    ElementType.BAR -> Glyph.DISTANCE
-    ElementType.GRAIN -> Glyph.WIDGETS
-    ElementType.VERNIER -> Glyph.WEIGHT
-    ElementType.PLUMB -> Glyph.RECOVERY
-    ElementType.RIBBON -> Glyph.MOON
-    ElementType.LINE -> Glyph.CHART
-    ElementType.SKYLINE -> Glyph.BARS
-    ElementType.WORKOUT -> Glyph.RUN
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ElementPanel(e: Element, state: EditorState, onChange: (EditorState) -> Unit) {
@@ -276,18 +267,21 @@ private fun ElementPanel(e: Element, state: EditorState, onChange: (EditorState)
             Choices(Metrics.all.map { it.id to stringResource(it.name) }, e.metric.orEmpty(), glyph = { Metrics[it]?.let { m -> Renderer.glyph(m) } }) { id -> onChange(state.setMetric(e.id, Metrics[id]!!)) }
         }
         if (metric != null) Section(stringResource(R.string.ed_shape)) {
-            Choices(EditorState.shapesFor(metric).map { it to stringResource(typeNames.getValue(it)) }, e.type, glyph = ::typeGlyph) { type -> edit { it.copy(type = type) } }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (type in EditorState.shapesFor(metric)) ShapeTile(type, metric.id, state.design, Modifier.width(104.dp), selected = type == e.type) { edit { it.copy(type = type) } }
+            }
         }
     }
     Section(stringResource(R.string.ed_layout)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Arrows point at physical directions, so their order never mirrors.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             fun step(dx: Int, dy: Int) = onChange(state.move(e.id, e.x + dx, e.y + dy))
             fun grow(dw: Int, dh: Int) = onChange(state.resize(e.id, e.w + dw, e.h + dh))
             RoundButton(Glyph.LEFT, stringResource(R.string.ed_left)) { step(-1, 0) }
             RoundButton(Glyph.RIGHT, stringResource(R.string.ed_right)) { step(1, 0) }
             RoundButton(Glyph.UP, stringResource(R.string.ed_up)) { step(0, -1) }
             RoundButton(Glyph.DOWN, stringResource(R.string.ed_down)) { step(0, 1) }
-        }
+        } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             fun grow(dw: Int, dh: Int) = onChange(state.resize(e.id, e.w + dw, e.h + dh))
             QuietButton(stringResource(R.string.ed_wider)) { grow(1, 0) }
@@ -318,20 +312,43 @@ private fun ElementPanel(e: Element, state: EditorState, onChange: (EditorState)
 private fun AddPanel(state: EditorState, onChange: (EditorState) -> Unit) {
     val context = LocalContext.current
     val text = stringResource(R.string.ty_text)
-    val ink = LocalInk.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
         for (type in ElementType.entries) {
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(ink.raised).clickable(role = Role.Button) {
-                    val next = state.add(type, text)
-                    if (next == null) Toast.makeText(context, R.string.ed_no_room, Toast.LENGTH_SHORT).show() else onChange(next)
-                }.padding(vertical = 16.dp, horizontal = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GlyphIcon(typeGlyph(type), size = 24.dp)
-                Text(stringResource(typeNames.getValue(type)), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            ShapeTile(type, samples[type], state.design, Modifier.weight(1f)) {
+                val next = state.add(type, text)
+                if (next == null) Toast.makeText(context, R.string.ed_no_room, Toast.LENGTH_SHORT).show() else onChange(next)
             }
         }
+    }
+}
+
+/** The metric that shows each shape at its best. */
+private val samples = mapOf(
+    ElementType.VALUE to "steps.today", ElementType.ICON to "heart.resting", ElementType.RING to "bodyBattery.latest", ElementType.BAR to "steps.today",
+    ElementType.GRAIN to "stress.average", ElementType.VERNIER to "heart.resting", ElementType.PLUMB to "hrv.night", ElementType.RIBBON to "sleep.stages",
+    ElementType.LINE to "heart.day", ElementType.SKYLINE to "steps.days", ElementType.WORKOUT to "workout.latest",
+)
+
+/** Shows a shape by drawing it with the user's own reading and colours. */
+@Composable
+private fun ShapeTile(type: ElementType, metric: String?, design: WidgetDesign, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    val ink = LocalInk.current
+    val name = stringResource(typeNames.getValue(type))
+    val mini = remember(type, metric, design.theme, name) {
+        WidgetDesign(
+            name = name, grid = Grid(1, 1), theme = design.theme.copy(opacity = 100, mode = ThemeMode.SYSTEM), showHeader = false,
+            elements = listOf(Element("a", type, metric, 0, 0, 1, 1, align = Align.CENTER, showLabel = false, showUnit = false, text = "Aa".takeIf { type == ElementType.TEXT })),
+        )
+    }
+    Column(
+        modifier.clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClickLabel = name, onClick = onClick).padding(3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        DesignImage(
+            mini, Modifier.fillMaxWidth().aspectRatio(1.35f).border(if (selected) 2.5.dp else 1.dp, if (selected) ink.accent else ink.muted.copy(alpha = 0.3f), RoundedCornerShape(20.dp)).clearAndSetSemantics { },
+            radius = 20.dp,
+        )
+        Text(name, style = MaterialTheme.typography.labelMedium, color = if (selected) ink.foreground else ink.muted, maxLines = 1)
     }
 }
 

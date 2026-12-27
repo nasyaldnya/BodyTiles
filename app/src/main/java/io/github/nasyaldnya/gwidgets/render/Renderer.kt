@@ -157,7 +157,10 @@ class Renderer(private val context: Context) {
             }
             drawText(status, end, baseline(mid, statusPaint), statusPaint, Align.END)
             val leadMetric = lead?.let { Metrics[it.metric] }
-            val titlePaint = text(size, 500, if (lead == null) muted else hue(lead.color, leadMetric, false))
+            // A card about one family wears that family's hue in its title.
+            val family = q.design.elements.mapNotNull { Metrics[it.metric] }.distinctBy { it.family }.singleOrNull()
+            val titleColor = if (lead != null) hue(lead.color, leadMetric, false) else if (family != null) hue(null, family, false) else muted
+            val titlePaint = text(size, 500, titleColor)
             val room = area.width() - statusWidth - glyph - gap * 3
             drawText(fit(leadMetric?.let(f::shortName) ?: q.design.name, titlePaint, room), if (rtl) area.right else area.left, baseline(mid, titlePaint), titlePaint, Align.START)
             if (q.notice != null) spoken += q.notice
@@ -338,7 +341,25 @@ class Renderer(private val context: Context) {
                 bottom -= labelSize * 1.5f
             }
             val room = RectF(box.left, top, box.right, bottom)
-            drawNumber(room, m, r?.value, e, min(room.height() * 1.18f, short * 0.36f), atBottom = e.showLabel)
+            val largest = min(room.height() * 1.18f, short * 0.36f)
+            drawNumber(room, m, r?.value, e, largest, atBottom = e.showLabel)
+            // Slow metrics carry their own recent history. It fills the space above the number.
+            val recent = r?.series.orEmpty()
+            val sky = RectF(box.left, top + labelSize * 0.4f, box.right, bottom - largest - labelSize * 0.4f)
+            if (m.shape == Shape.SCALAR && recent.count { it != null } >= 3 && sky.height() > labelSize * 1.6f) drawSpark(sky, recent, hue)
+        }
+
+        fun drawSpark(box: RectF, series: List<Double?>, hue: Int) {
+            val low = series.filterNotNull().min()
+            val span = (series.filterNotNull().max() - low).coerceAtLeast(low * 0.01 + 0.1)
+            val dot = 2.8f * dp
+            val points = series.mapIndexedNotNull { i, v ->
+                v?.let { box.left + dot + (box.width() - 2 * dot) * i / (series.size - 1f) to box.bottom - dot - (box.height() - 2 * dot) * ((it - low) / span).toFloat() }
+            }
+            stroke(withAlpha(hue, 170), 1.8f * dp)
+            canvas.drawPath(smooth(points), paint)
+            fill(hue)
+            canvas.drawCircle(points.last().first, points.last().second, dot, paint)
         }
 
         /** Draws a number and unit as large as the room allows. Returns the text size used. */
@@ -411,8 +432,10 @@ class Renderer(private val context: Context) {
             val room = RectF(cx - inner * 0.38f, box.centerY() - inner * 0.3f, cx + inner * 0.38f, box.centerY() + inner * 0.24f)
             drawNumber(room, m, r?.value, e.copy(align = Align.CENTER, showUnit = false), d * 0.32f)
             if (e.showLabel) {
-                val p = text(min(labelSize, d * 0.12f), 500, hue)
-                drawText(fit(f.shortName(m), p, d * 0.6f), cx, box.centerY() + d * 0.42f, p, Align.CENTER)
+                // When the card title already names the metric, the open base explains the number instead.
+                val base = if (e !== lead) f.shortName(m) else r?.value?.let { v -> r.goal?.takeIf { m.hasGoal && v < it }?.let { g -> f.text(R.string.of_goal, f.plain(g, m.unit)) } ?: f.verdict(m, r) }
+                val p = text(min(labelSize, d * 0.12f), if (e === lead) 400 else 500, if (e === lead) muted else hue)
+                if (base != null) drawText(fit(base, p, d * 0.6f), cx, box.centerY() + d * 0.42f, p, Align.CENTER)
             }
         }
 

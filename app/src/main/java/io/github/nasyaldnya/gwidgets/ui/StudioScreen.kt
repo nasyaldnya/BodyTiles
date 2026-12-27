@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,7 +183,8 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
 @Composable
 private fun Tile(design: WidgetDesign, onClick: () -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(26.dp)).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        DesignImage(design, Modifier.fillMaxWidth().aspectRatio(design.aspect.coerceIn(0.6f, 4f)))
+        // A hairline keeps a card visible on a screen of its own material.
+        DesignImage(design, Modifier.fillMaxWidth().aspectRatio(design.aspect.coerceIn(0.6f, 4f)).border(1.dp, LocalInk.current.muted.copy(alpha = 0.22f), RoundedCornerShape(26.dp)))
         Text(design.name, Modifier.padding(horizontal = 10.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = LocalInk.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

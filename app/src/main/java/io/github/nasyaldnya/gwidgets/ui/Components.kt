@@ -3,7 +3,6 @@ package io.github.nasyaldnya.gwidgets.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +17,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -147,8 +148,10 @@ fun RoundButton(glyph: Glyph, description: String, modifier: Modifier = Modifier
 @Composable
 fun <T> Choices(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, glyph: (T) -> Glyph? = { null }, onSelect: (T) -> Unit) {
     val ink = LocalInk.current
-    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((value, label) in options) {
+    // Opens at the current choice, so a long list never hides what is selected.
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0))
+    LazyRow(modifier.fillMaxWidth(), list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(options) { (value, label) ->
             val on = value == selected
             Row(
                 Modifier.clip(CircleShape).background(if (on) ink.accent else ink.raised).selectable(on, role = Role.RadioButton) { onSelect(value) }

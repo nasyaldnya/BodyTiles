@@ -10,7 +10,7 @@
     <string name="m_stress">Average stress</string>
     <string name="s_stress">Stress</string>
     <string name="m_calories">Active calories</string>
-    <string name="s_calories">Active</string>
+    <string name="s_calories">Calories</string>
     <string name="m_distance">Distance</string>
     <string name="s_distance">Distance</string>
     <string name="m_floors">Floors climbed</string>

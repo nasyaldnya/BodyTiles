@@ -1,5 +1,6 @@
 package io.github.nasyaldnya.gwidgets
 
+import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -25,7 +26,7 @@ import java.time.ZonedDateTime
 /** Draws every template to build/gallery so a design change can be reviewed by eye. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35])
+@Config(application = Application::class, sdk = [35])
 class GalleryTest {
     private val now = ZonedDateTime.of(2026, 12, 27, 18, 40, 0, 0, ZoneOffset.UTC).toInstant().toEpochMilli()
 
@@ -62,6 +63,12 @@ class GalleryTest {
     private fun draw(language: String) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val renderer = Renderer(context)
+        // Copied into res/drawable*-nodpi as the launcher's widget previews.
+        for ((name, id, size) in listOf(Triple("small", "tide", 170 to 170), Triple("wide", "today", 340 to 170), Triple("large", "morning", 340 to 340))) {
+            val q = RenderRequest(Templates[id]!!.design(context), DemoSource.readings(now, ZoneOffset.UTC), size.first * 2, size.second * 2, 2f, 1f, false, 48f, now, ZoneOffset.UTC)
+            File("build/gallery").mkdirs()
+            File("build/gallery/preview_$name-$language.png").outputStream().use { renderer.render(q).bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
         val density = 2.625f
         val cell = 84 * density
         val margin = 14 * density
