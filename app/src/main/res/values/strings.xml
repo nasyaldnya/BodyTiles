@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_small">GWidgets small</string>
-    <string name="widget_wide">GWidgets wide</string>
-    <string name="widget_large">GWidgets large</string>
+    <string name="widget_small">BodyTiles small</string>
+    <string name="widget_wide">BodyTiles wide</string>
+    <string name="widget_large">BodyTiles large</string>
     <string name="widget_small_about">One reading. You choose which when you add it.</string>
     <string name="widget_wide_about">One reading with more detail, or several side by side. You choose when you add it.</string>
     <string name="widget_large_about">A full chart or report. You choose what it shows when you add it.</string>
@@ -83,8 +83,8 @@
     <string name="import_title">Add this design?</string>
     <string name="import_add">Add to my designs</string>
     <string name="imp_large">This file is too large to be a design.</string>
-    <string name="imp_damaged">This is not a readable GWidgets design.</string>
-    <string name="imp_newer">This design needs a newer version of GWidgets.</string>
+    <string name="imp_damaged">This is not a readable BodyTiles design.</string>
+    <string name="imp_newer">This design needs a newer version of BodyTiles.</string>
     <string name="imp_invalid">This design has a layout that cannot be drawn.</string>
     <string name="copy_of">%s copy</string>
     <string name="blank_name">My design</string>
@@ -198,19 +198,19 @@
     <string name="st_ok">No problems</string>
     <string name="st_problem">Status</string>
     <string name="set_battery">Widgets updating late?</string>
-    <string name="set_battery_text">Phones delay background work to save power. Open battery settings and allow GWidgets to run without restrictions.</string>
+    <string name="set_battery_text">Phones delay background work to save power. Open battery settings and allow BodyTiles to run without restrictions.</string>
     <string name="set_battery_open">App settings</string>
     <string name="set_erase">Erase app data</string>
     <string name="er_title">Erase the app’s data?</string>
     <string name="er_text">Your key, readings, designs and page layout are erased from the app on this phone. This cannot be undone. Nothing is deleted from your Garmin account.</string>
     <string name="er_do">Erase</string>
-    <string name="set_about">GWidgets %s. An independent project, not affiliated with or endorsed by Garmin.</string>
+    <string name="set_about">BodyTiles %s. An independent project, not affiliated with or endorsed by Garmin.</string>
     <string name="reminder_channel">Key reminders</string>
     <string name="reminder_title">Your Garmin key expires soon</string>
     <string name="reminder_text">Create a new key to keep your widgets up to date.</string>
     <string name="key_expired">Your Garmin key has expired.</string>
     <string name="set_lock">Lock screen</string>
-    <string name="set_lock_text">If your phone offers lock screen widgets, GWidgets appears in its list. Anyone who picks up the phone can see those readings without unlocking it.</string>
+    <string name="set_lock_text">If your phone offers lock screen widgets, BodyTiles appears in its list. Anyone who picks up the phone can see those readings without unlocking it.</string>
     <string name="sync_app">App last checked %s</string>
     <string name="sync_how">How updates work</string>
     <string name="note_fresh">New readings arrived.</string>
@@ -220,7 +220,7 @@
     <string name="note_limited">Garmin asked for a pause. The next attempt is possible after %s.</string>
     <string name="how_title">How your numbers arrive</string>
     <string name="how_1">Your watch sends its readings to Garmin Connect when it syncs.</string>
-    <string name="how_2">GWidgets asks Garmin for them when you open the app, when you pull down, and about every 30 minutes while a widget is on your home screen.</string>
+    <string name="how_2">BodyTiles asks Garmin for them when you open the app, when you pull down, and about every 30 minutes while a widget is on your home screen.</string>
     <string name="how_3">If the watch has not synced, Garmin returns the same numbers however often you refresh.</string>
     <string name="how_watch">Watch synced with Garmin</string>
     <string name="how_app">App checked Garmin</string>

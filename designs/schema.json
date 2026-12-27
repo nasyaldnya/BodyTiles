@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "GWidgets design",
+  "title": "BodyTiles design",
   "description": "Layout and metric names only: never readings, keys or device ids. The app also refuses overlapping elements, elements outside the grid, duplicate ids and shapes that do not suit their metric.",
   "type": "object",
   "additionalProperties": false,

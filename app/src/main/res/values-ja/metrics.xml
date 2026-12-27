@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GWidgets</string>
+    <string name="app_name">BodyTiles</string>
     <string name="m_energy">Body Battery</string>
     <string name="s_energy">エネルギー</string>
     <string name="m_steps">歩数</string>
@@ -106,7 +106,7 @@
     <string name="demo">デモ</string>
     <string name="updated_at">同期 %s</string>
     <string name="refresh">更新</string>
-    <string name="open_app">GWidgetsを開く</string>
+    <string name="open_app">BodyTilesを開く</string>
     <string name="reconnect">Garminに再接続</string>
     <string name="connect_first">Garminに接続</string>
     <string name="w_run">ランニング</string>

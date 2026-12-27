@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_small">GWidgets 小号</string>
-    <string name="widget_wide">GWidgets 宽幅</string>
-    <string name="widget_large">GWidgets 大号</string>
+    <string name="widget_small">BodyTiles 小号</string>
+    <string name="widget_wide">BodyTiles 宽幅</string>
+    <string name="widget_large">BodyTiles 大号</string>
     <string name="widget_small_about">显示一项数据，添加时由你选择。</string>
     <string name="widget_wide_about">详细显示一项数据，或并排显示多项。添加时由你选择。</string>
     <string name="widget_large_about">完整的图表或报告，内容在添加时选择。</string>
@@ -83,8 +83,8 @@
     <string name="import_title">添加此设计？</string>
     <string name="import_add">添加到我的设计</string>
     <string name="imp_large">文件过大，不是有效的设计。</string>
-    <string name="imp_damaged">无法识别为 GWidgets 设计。</string>
-    <string name="imp_newer">此设计需要更新版本的 GWidgets。</string>
+    <string name="imp_damaged">无法识别为 BodyTiles 设计。</string>
+    <string name="imp_newer">此设计需要更新版本的 BodyTiles。</string>
     <string name="imp_invalid">此设计的布局无法绘制。</string>
     <string name="copy_of">%s 副本</string>
     <string name="blank_name">我的设计</string>
@@ -198,19 +198,19 @@
     <string name="st_ok">没有问题</string>
     <string name="st_problem">状态</string>
     <string name="set_battery">小组件更新延迟？</string>
-    <string name="set_battery_text">手机会为省电推迟后台任务。请打开电池设置，允许 GWidgets 不受限制地运行。</string>
+    <string name="set_battery_text">手机会为省电推迟后台任务。请打开电池设置，允许 BodyTiles 不受限制地运行。</string>
     <string name="set_battery_open">应用设置</string>
     <string name="set_erase">清除应用数据</string>
     <string name="er_title">清除应用数据？</string>
     <string name="er_text">密钥、数据、设计和页面布局会从这部手机的应用中清除，且无法撤销。你的 Garmin 账号中的数据不会被删除。</string>
     <string name="er_do">清除</string>
-    <string name="set_about">GWidgets %s。独立项目，与 Garmin 无关联，也未获其认可。</string>
+    <string name="set_about">BodyTiles %s。独立项目，与 Garmin 无关联，也未获其认可。</string>
     <string name="reminder_channel">密钥提醒</string>
     <string name="reminder_title">你的 Garmin 密钥即将到期</string>
     <string name="reminder_text">创建新密钥，让小组件继续更新。</string>
     <string name="key_expired">你的 Garmin 密钥已到期。</string>
     <string name="set_lock">锁屏</string>
-    <string name="set_lock_text">如果手机支持锁屏小组件，GWidgets 会出现在其列表中。拿到手机的人无需解锁就能看到这些数据。</string>
+    <string name="set_lock_text">如果手机支持锁屏小组件，BodyTiles 会出现在其列表中。拿到手机的人无需解锁就能看到这些数据。</string>
     <string name="sync_app">应用检查于 %s</string>
     <string name="sync_how">数据如何更新</string>
     <string name="note_fresh">已收到新数据。</string>
@@ -220,7 +220,7 @@
     <string name="note_limited">Garmin 要求暂停请求。%s 之后可以再试。</string>
     <string name="how_title">数据是如何到达的</string>
     <string name="how_1">手表同步时，会把数据发送到 Garmin Connect。</string>
-    <string name="how_2">打开应用或下拉时，GWidgets 会向 Garmin 请求数据；主屏幕上有小组件时，大约每 30 分钟也会请求一次。</string>
+    <string name="how_2">打开应用或下拉时，BodyTiles 会向 Garmin 请求数据；主屏幕上有小组件时，大约每 30 分钟也会请求一次。</string>
     <string name="how_3">如果手表没有同步，无论刷新多少次，Garmin 返回的数据都一样。</string>
     <string name="how_watch">手表与 Garmin 同步</string>
     <string name="how_app">应用向 Garmin 查询</string>

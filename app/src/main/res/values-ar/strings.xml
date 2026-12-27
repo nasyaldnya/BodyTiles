@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_small">GWidgets صغير</string>
-    <string name="widget_wide">GWidgets عريض</string>
-    <string name="widget_large">GWidgets كبير</string>
+    <string name="widget_small">BodyTiles صغير</string>
+    <string name="widget_wide">BodyTiles عريض</string>
+    <string name="widget_large">BodyTiles كبير</string>
     <string name="widget_small_about">قراءة واحدة، تختارها عند الإضافة.</string>
     <string name="widget_wide_about">قراءة مفصّلة، أو قراءات مجتمعة، تختارها عند الإضافة.</string>
     <string name="widget_large_about">رسم أو تقرير كامل، تختار محتواه عند الإضافة.</string>
@@ -83,8 +83,8 @@
     <string name="import_title">أتضيف هذا التصميم؟</string>
     <string name="import_add">أضف إلى تصاميمي</string>
     <string name="imp_large">الملف أكبر من أن يكون تصميمًا.</string>
-    <string name="imp_damaged">هذا الملف ليس من تصاميم GWidgets.</string>
-    <string name="imp_newer">يحتاج هذا التصميم إلى نسخة أحدث من GWidgets.</string>
+    <string name="imp_damaged">هذا الملف ليس من تصاميم BodyTiles.</string>
+    <string name="imp_newer">يحتاج هذا التصميم إلى نسخة أحدث من BodyTiles.</string>
     <string name="imp_invalid">تخطيط هذا التصميم لا يُرسم.</string>
     <string name="copy_of">نسخة %s</string>
     <string name="blank_name">تصميمي</string>
@@ -198,19 +198,19 @@
     <string name="st_ok">كل شيء سليم</string>
     <string name="st_problem">الحالة</string>
     <string name="set_battery">أيتأخر تحديث الودجت؟</string>
-    <string name="set_battery_text">يؤخر الجوال ما يعمل في الخلفية ليوفر الطاقة. افتح إعدادات البطارية وارفع القيود عن GWidgets.</string>
+    <string name="set_battery_text">يؤخر الجوال ما يعمل في الخلفية ليوفر الطاقة. افتح إعدادات البطارية وارفع القيود عن BodyTiles.</string>
     <string name="set_battery_open">إعدادات التطبيق</string>
     <string name="set_erase">امسح بيانات التطبيق</string>
     <string name="er_title">أتمسح بيانات التطبيق؟</string>
     <string name="er_text">يُمسح مفتاحك وقراءاتك وتصاميمك وترتيب صفحتك من التطبيق على هذا الجوال، ولا رجعة في ذلك. أما حسابك في Garmin فلا يُحذف منه شيء.</string>
     <string name="er_do">مسح</string>
-    <string name="set_about">GWidgets %s. مشروع مستقل، لا يتبع Garmin ولا تعتمده.</string>
+    <string name="set_about">BodyTiles %s. مشروع مستقل، لا يتبع Garmin ولا تعتمده.</string>
     <string name="reminder_channel">تذكير المفتاح</string>
     <string name="reminder_title">مفتاح Garmin ينتهي قريبًا</string>
     <string name="reminder_text">أنشئ مفتاحًا جديدًا ليستمر تحديث الودجتات.</string>
     <string name="key_expired">انتهى مفتاح Garmin.</string>
     <string name="set_lock">شاشة القفل</string>
-    <string name="set_lock_text">إن دعم جوالك ودجتات شاشة القفل وجدت GWidgets في قائمتها. ومن أمسك جوالك رأى هذه القراءات دون أن يفتحه.</string>
+    <string name="set_lock_text">إن دعم جوالك ودجتات شاشة القفل وجدت BodyTiles في قائمتها. ومن أمسك جوالك رأى هذه القراءات دون أن يفتحه.</string>
     <string name="sync_app">آخر تحديث للتطبيق %s</string>
     <string name="sync_how">كيف تتحدث البيانات؟</string>
     <string name="note_fresh">وصلت قراءات جديدة.</string>
@@ -220,7 +220,7 @@
     <string name="note_limited">طلبت Garmin التمهل. أعد المحاولة بعد %s.</string>
     <string name="how_title">كيف تصل أرقامك</string>
     <string name="how_1">ترسل ساعتك قراءاتها إلى Garmin Connect عند المزامنة.</string>
-    <string name="how_2">يطلبها GWidgets من Garmin إذا فتحت التطبيق، وإذا سحبت للأسفل، وكل نصف ساعة تقريبًا ما دام على شاشتك ودجت.</string>
+    <string name="how_2">يطلبها BodyTiles من Garmin إذا فتحت التطبيق، وإذا سحبت للأسفل، وكل نصف ساعة تقريبًا ما دام على شاشتك ودجت.</string>
     <string name="how_3">إذا لم تتزامن الساعة أعادت Garmin الأرقام نفسها ولو كررت التحديث.</string>
     <string name="how_watch">مزامنة الساعة مع Garmin</string>
     <string name="how_app">سؤال التطبيق لـ Garmin</string>

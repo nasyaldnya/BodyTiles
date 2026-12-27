@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GWidgets</string>
+    <string name="app_name">BodyTiles</string>
     <string name="m_energy">بطارية الجسم</string>
     <string name="s_energy">الطاقة</string>
     <string name="m_steps">الخطوات</string>
@@ -106,7 +106,7 @@
     <string name="demo">تجريبي</string>
     <string name="updated_at">آخر مزامنة %s</string>
     <string name="refresh">تحديث</string>
-    <string name="open_app">فتح GWidgets</string>
+    <string name="open_app">فتح BodyTiles</string>
     <string name="reconnect">أعد ربط Garmin</string>
     <string name="connect_first">اربط Garmin</string>
     <string name="w_run">جري</string>

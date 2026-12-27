@@ -13,11 +13,11 @@ val signing = Properties().apply {
 }
 
 android {
-    namespace = "io.github.nasyaldnya.gwidgets"
+    namespace = "io.github.nasyaldnya.bodytiles"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.nasyaldnya.gwidgets"
+        applicationId = "io.github.nasyaldnya.bodytiles"
         minSdk = 31
         targetSdk = 36
         versionCode = 6

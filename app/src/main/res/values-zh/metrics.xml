@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GWidgets</string>
+    <string name="app_name">BodyTiles</string>
     <string name="m_energy">身体电量</string>
     <string name="s_energy">能量</string>
     <string name="m_steps">步数</string>
@@ -106,7 +106,7 @@
     <string name="demo">演示</string>
     <string name="updated_at">同步于 %s</string>
     <string name="refresh">刷新</string>
-    <string name="open_app">打开 GWidgets</string>
+    <string name="open_app">打开 BodyTiles</string>
     <string name="reconnect">重新连接 Garmin</string>
     <string name="connect_first">连接 Garmin</string>
     <string name="w_run">跑步</string>

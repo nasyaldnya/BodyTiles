@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "GWidgets"
+rootProject.name = "BodyTiles"
 include(":app")

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GWidgets</string>
+    <string name="app_name">BodyTiles</string>
     <string name="m_energy">Body Battery</string>
     <string name="s_energy">Energy</string>
     <string name="m_steps">Steps</string>
@@ -106,7 +106,7 @@
     <string name="demo">Demo</string>
     <string name="updated_at">Synced %s</string>
     <string name="refresh">Refresh</string>
-    <string name="open_app">Open GWidgets</string>
+    <string name="open_app">Open BodyTiles</string>
     <string name="reconnect">Reconnect Garmin</string>
     <string name="connect_first">Connect Garmin</string>
     <string name="w_run">Run</string>

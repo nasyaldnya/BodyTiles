@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_small">GWidgets 小</string>
-    <string name="widget_wide">GWidgets ワイド</string>
-    <string name="widget_large">GWidgets 大</string>
+    <string name="widget_small">BodyTiles 小</string>
+    <string name="widget_wide">BodyTiles ワイド</string>
+    <string name="widget_large">BodyTiles 大</string>
     <string name="widget_small_about">データを1つ表示します。追加するときに選べます。</string>
     <string name="widget_wide_about">1つのデータを詳しく、または複数を並べて表示します。追加するときに選べます。</string>
     <string name="widget_large_about">大きなグラフやレポートを表示します。内容は追加するときに選べます。</string>
@@ -83,8 +83,8 @@
     <string name="import_title">このデザインを追加しますか？</string>
     <string name="import_add">マイデザインに追加</string>
     <string name="imp_large">ファイルが大きすぎるため、デザインとして読み込めません。</string>
-    <string name="imp_damaged">GWidgetsのデザインとして読み取れません。</string>
-    <string name="imp_newer">このデザインには新しいバージョンのGWidgetsが必要です。</string>
+    <string name="imp_damaged">BodyTilesのデザインとして読み取れません。</string>
+    <string name="imp_newer">このデザインには新しいバージョンのBodyTilesが必要です。</string>
     <string name="imp_invalid">このデザインのレイアウトは描画できません。</string>
     <string name="copy_of">%sのコピー</string>
     <string name="blank_name">マイデザイン</string>
@@ -198,19 +198,19 @@
     <string name="st_ok">問題なし</string>
     <string name="st_problem">状態</string>
     <string name="set_battery">ウィジェットの更新が遅いときは</string>
-    <string name="set_battery_text">スマートフォンは節電のためバックグラウンド処理を遅らせます。バッテリー設定で、GWidgetsを制限なしにしてください。</string>
+    <string name="set_battery_text">スマートフォンは節電のためバックグラウンド処理を遅らせます。バッテリー設定で、BodyTilesを制限なしにしてください。</string>
     <string name="set_battery_open">アプリの設定</string>
     <string name="set_erase">アプリのデータを消去</string>
     <string name="er_title">アプリのデータを消去？</string>
     <string name="er_text">キー、データ、デザイン、ページの並びがこのスマートフォンのアプリから消去されます。元に戻せません。Garminアカウントのデータは削除されません。</string>
     <string name="er_do">消去</string>
-    <string name="set_about">GWidgets %s。独立したプロジェクトであり、Garminとの提携や承認はありません。</string>
+    <string name="set_about">BodyTiles %s。独立したプロジェクトであり、Garminとの提携や承認はありません。</string>
     <string name="reminder_channel">キーのお知らせ</string>
     <string name="reminder_title">Garminのキーがまもなく期限切れになります</string>
     <string name="reminder_text">新しいキーを作成すると、ウィジェットの更新が続きます。</string>
     <string name="key_expired">Garminのキーの有効期限が切れました。</string>
     <string name="set_lock">ロック画面</string>
-    <string name="set_lock_text">ロック画面のウィジェットに対応した端末では、一覧にGWidgetsが表示されます。端末を手にした人は、ロックを解除せずにデータを見られます。</string>
+    <string name="set_lock_text">ロック画面のウィジェットに対応した端末では、一覧にBodyTilesが表示されます。端末を手にした人は、ロックを解除せずにデータを見られます。</string>
     <string name="sync_app">アプリの確認 %s</string>
     <string name="sync_how">更新のしくみ</string>
     <string name="note_fresh">新しいデータが届きました。</string>
@@ -220,7 +220,7 @@
     <string name="note_limited">Garminから一時停止を求められました。%s以降に再試行できます。</string>
     <string name="how_title">データが届くまで</string>
     <string name="how_1">ウォッチは同期のときに、データをGarmin Connectへ送ります。</string>
-    <string name="how_2">GWidgetsは、アプリを開いたときと下に引いたときにGarminからデータを取得します。ホーム画面にウィジェットがあれば、約30分ごとにも取得します。</string>
+    <string name="how_2">BodyTilesは、アプリを開いたときと下に引いたときにGarminからデータを取得します。ホーム画面にウィジェットがあれば、約30分ごとにも取得します。</string>
     <string name="how_3">ウォッチが同期していなければ、何度更新してもGarminは同じ数値を返します。</string>
     <string name="how_watch">ウォッチとGarminの同期</string>
     <string name="how_app">アプリからGarminへの確認</string>
