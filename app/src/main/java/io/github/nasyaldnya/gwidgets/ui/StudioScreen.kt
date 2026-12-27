@@ -121,11 +121,11 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
     }
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     LazyVerticalGrid(
-        GridCells.Fixed(2), Modifier.fillMaxSize(),
+        GridCells.Fixed(gridColumns()), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp, insets.calculateTopPadding() + 12.dp, 16.dp, insets.calculateBottomPadding() + 104.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(span = { GridItemSpan(2) }) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(stringResource(R.string.studio_title), style = MaterialTheme.typography.headlineMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -136,9 +136,9 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
             }
         }
         if (designs.isNotEmpty()) {
-            item(span = { GridItemSpan(2) }) { Text(stringResource(R.string.my_designs), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp), style = MaterialTheme.typography.titleSmall, color = ink.muted) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.my_designs), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp), style = MaterialTheme.typography.titleSmall, color = ink.muted) }
             items(designs, key = { it.id }, span = { GridItemSpan(if (it.design.aspect > 1.4f || it.design.grid.rows > 6) 2 else 1) }) { saved -> Tile(saved.design) { opened = saved } }
-            item(span = { GridItemSpan(2) }) { Text(stringResource(R.string.templates), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp), style = MaterialTheme.typography.titleSmall, color = ink.muted) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.templates), Modifier.padding(4.dp, 8.dp, 4.dp, 0.dp), style = MaterialTheme.typography.titleSmall, color = ink.muted) }
         }
         items(Templates.all, key = { "t-" + it.id }, span = { GridItemSpan(if (it.cellsWide > 2) 2 else 1) }) { template ->
             val design = remember(template, context) { template.design(context) }

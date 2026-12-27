@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,9 +65,9 @@ import io.github.nasyaldnya.gwidgets.render.Glyph
 import io.github.nasyaldnya.gwidgets.render.RenderRequest
 import io.github.nasyaldnya.gwidgets.render.Rendered
 import io.github.nasyaldnya.gwidgets.render.Renderer
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.ZoneId
 
 /** Readings and account state every drawing needs. */
 data class Live(val readings: Map<String, Reading> = emptyMap(), val demo: Boolean = true, val now: Long = System.currentTimeMillis())
@@ -223,3 +225,11 @@ fun Confirm(title: String, text: String, action: String, danger: Boolean, onDism
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = LocalInk.current.muted) } },
     )
 }
+
+/** Two columns on a phone held upright, four where there is room: landscape, foldables and tablets. */
+@Composable
+fun gridColumns(): Int = with(LocalDensity.current) { if (LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp) 4 else 2 }
+
+/** Keeps reading screens at a comfortable width on wide displays. */
+@Composable
+fun Readable(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 640.dp)) { content() } }

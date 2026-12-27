@@ -86,7 +86,7 @@ class ConfigureActivity : ComponentActivity() {
         when (editing) {
             null -> Unit
             true -> EditorScreen(target, aspect.takeIf { it > 0 }, model, onClose = ::finish, onSaved = done, onReplace = { editing = false })
-            false -> Chooser(choose)
+            false -> Readable { Chooser(choose) }
         }
     }
 

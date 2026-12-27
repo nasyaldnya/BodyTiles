@@ -165,7 +165,7 @@ class Renderer(private val context: Context) {
             drawText(fit(leadMetric?.let(f::shortName) ?: q.design.name, titlePaint, room), if (rtl) area.right else area.left, baseline(mid, titlePaint), titlePaint, Align.START)
             if (q.notice != null) spoken += q.notice
             if (q.demo) spoken += f.text(R.string.demo)
-            if (!q.demo && time != null) spoken += f.text(R.string.updated_at, status)
+            if (!q.demo && status.isNotEmpty() && q.notice == null) spoken += f.text(R.string.updated_at, status)
             return size * 1.25f + (short * 0.045f).coerceIn(4 * dp, 10 * dp)
         }
 
@@ -836,7 +836,7 @@ class Renderer(private val context: Context) {
             val row = min(box.height() * 0.36f, 44 * dp * textScale)
             val area = RectF(box.left, box.top, box.right, box.top + row)
             val value = if (isHistory(m)) r?.series.orEmpty().takeLast(e.days).filterNotNull().takeIf { it.isNotEmpty() }?.average() else r?.value
-            val note = listOfNotNull(r?.let { f.verdict(m, it) } ?: if (r == null) f.text(R.string.no_data) else null, date.takeIf { !isHistory(m) }).joinToString(" · ")
+            val note = listOfNotNull(r?.let { f.verdict(m, it) } ?: if (r == null) f.text(R.string.no_data) else if (isHistory(m)) f.text(R.string.average) else null, date.takeIf { !isHistory(m) }).joinToString(" · ")
             val p = text(labelSize, 400, muted)
             val noteText = fit(note, p, box.width() * 0.5f)
             val used = if (note.isEmpty()) 0f else p.measureText(noteText) + 8 * dp

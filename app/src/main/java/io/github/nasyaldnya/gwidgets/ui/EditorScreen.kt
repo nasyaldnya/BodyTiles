@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -62,6 +64,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -90,9 +93,9 @@ import io.github.nasyaldnya.gwidgets.metrics.Shape
 import io.github.nasyaldnya.gwidgets.render.Glyph
 import io.github.nasyaldnya.gwidgets.render.Rendered
 import io.github.nasyaldnya.gwidgets.render.Renderer
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** Direct editing on the real drawing. [aspect] is the installed widget's shape, when there is one. */
 @Composable
@@ -132,8 +135,10 @@ fun EditorScreen(target: EditTarget, aspect: Float?, model: AppModel, onClose: (
             Box(Modifier.weight(1f))
             PrimaryButton(stringResource(R.string.save), glyph = Glyph.CHECK, onClick = save)
         }
-        Stage(now, aspect ?: now.design.aspect, Modifier.fillMaxWidth().weight(0.9f)) { state = it; if (it.selected != null && it.selected != now.selected) tab = 0 }
-        Column(Modifier.fillMaxWidth().weight(1.1f).clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(ink.card)) {
+        // Side by side when the screen is wider than tall; stacked otherwise.
+        val window = LocalWindowInfo.current.containerSize
+        val stage: @Composable (Modifier) -> Unit = { at -> Stage(now, aspect ?: now.design.aspect, at) { state = it; if (it.selected != null && it.selected != now.selected) tab = 0 } }
+        val panel: @Composable (Modifier) -> Unit = { at -> Column(at.clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(ink.card)) {
             Choices(
                 listOf(0 to stringResource(R.string.ed_element), 1 to stringResource(R.string.ed_add), 2 to stringResource(R.string.ed_style)), tab, Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp),
                 glyph = { listOf(Glyph.EDIT, Glyph.ADD, Glyph.PALETTE)[it] },
@@ -146,6 +151,13 @@ fun EditorScreen(target: EditTarget, aspect: Float?, model: AppModel, onClose: (
                     else -> StylePanel(now, onReplace) { next -> state = next }
                 }
             }
+        } }
+        if (window.width > window.height) Row(Modifier.weight(1f)) {
+            stage(Modifier.weight(1f).fillMaxHeight())
+            panel(Modifier.weight(1f).fillMaxHeight())
+        } else {
+            stage(Modifier.fillMaxWidth().weight(0.9f))
+            panel(Modifier.fillMaxWidth().weight(1.1f))
         }
     }
     if (leaving) AlertDialog(
@@ -307,17 +319,18 @@ private fun ElementPanel(e: Element, state: EditorState, onChange: (EditorState)
     QuietButton(stringResource(R.string.delete), Modifier.fillMaxWidth(), Glyph.DELETE, tint = LocalInk.current.danger) { onChange(state.remove(e.id)) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddPanel(state: EditorState, onChange: (EditorState) -> Unit) {
     val context = LocalContext.current
     val text = stringResource(R.string.ty_text)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 3) {
-        for (type in ElementType.entries) {
-            ShapeTile(type, samples[type], state.design, Modifier.weight(1f)) {
+    // Plain rows: FlowRow asks for intrinsic sizes, which live previews cannot give.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (row in ElementType.entries.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (type in row) ShapeTile(type, samples[type], state.design, Modifier.weight(1f)) {
                 val next = state.add(type, text)
                 if (next == null) Toast.makeText(context, R.string.ed_no_room, Toast.LENGTH_SHORT).show() else onChange(next)
             }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

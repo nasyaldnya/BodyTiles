@@ -65,13 +65,18 @@ object Cards {
             size == CardSize.SMALL && metric.canShowProgress -> if (metric.hasGoal) listOf(e("a", ElementType.RING, metric.id, 0, 0, 4, 4).copy(align = Align.CENTER)) else single(ElementType.GRAIN)
             metric.id == "calories.active" && size == CardSize.SMALL ->
                 listOf(e("a", ElementType.VALUE, metric.id, 0, 0, 4, 2, label = false), e("b", ElementType.SKYLINE, "calories.days", 0, 2, 4, 2, label = false))
-            size != CardSize.SMALL && history != null -> single(if (metric.hasBand || metric.id == "heart.resting") ElementType.LINE else ElementType.SKYLINE, history)
+            // Today's reading leads; its history stands below as context.
+            size != CardSize.SMALL && history != null -> {
+                val chart = if (metric.hasBand || metric.id == "heart.resting") ElementType.LINE else ElementType.SKYLINE
+                val rows = if (size == CardSize.LARGE) 8 else 5
+                listOf(e("a", ElementType.VALUE, metric.id, 0, 0, 8, 2), e("b", chart, history, 0, 2, 8, rows - 2, label = false))
+            }
             else -> single(ElementType.VALUE)
         }
         val columns = elements.maxOf { it.x + it.w }
         val rows = elements.maxOf { it.y + it.h }.coerceAtLeast(4)
-        // The sleep card names each of its readings, so a title would only repeat them.
-        val header = !(metric.id.startsWith("sleep") && elements.size > 1)
+        // When the first of several readings names itself, a title would only repeat it.
+        val header = elements.size == 1 || !elements[0].showLabel
         return WidgetDesign(name = name, showHeader = header, grid = Grid(columns, rows), theme = Theme(light = palette.light, dark = palette.dark), backdrop = backdrop, elements = elements)
     }
 }

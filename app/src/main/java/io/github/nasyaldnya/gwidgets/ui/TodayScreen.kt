@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -115,7 +116,7 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
     PullToRefreshBox(syncing, onRefresh = { model.sync(manual = true) }, Modifier.fillMaxSize()) {
         val insets = WindowInsets.safeDrawing.asPaddingValues()
         LazyVerticalGrid(
-            GridCells.Fixed(2),
+            GridCells.Fixed(gridColumns()),
             Modifier.fillMaxSize().then(
                 if (!arranging) Modifier else Modifier.pointerInput(Unit) {
                     detectDragGesturesAfterLongPress(
@@ -162,7 +163,7 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(HEADER, span = { GridItemSpan(2) }) { Header(state, arranging, nav, onArrange = { arranging = !arranging }) }
+            item(HEADER, span = { GridItemSpan(maxLineSpan) }) { Header(state, arranging, nav, onArrange = { arranging = !arranging }) }
             itemsIndexed(cards, key = { _, c -> c.id }, span = { _, c -> GridItemSpan(if (c.size.full) 2 else 1) }) { index, card ->
                 val lifted = card.id == dragged
                 CardView(
@@ -194,7 +195,7 @@ fun TodayScreen(model: AppModel, state: SettingsState, nav: Navigator) {
                     },
                 )
             }
-            item(FOOTER, span = { GridItemSpan(2) }) {
+            item(FOOTER, span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (cards.isEmpty() && stored != null) Text(stringResource(R.string.empty_dashboard), color = LocalInk.current.muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(24.dp))
                     if (arranging || cards.isEmpty()) {
@@ -291,11 +292,11 @@ private fun StatusLine(state: SettingsState, f: Formatter, nav: Navigator) {
 /** The design a card draws: the user's own, or the best automatic one in the app's material. */
 @Composable
 fun cardDesign(card: Card): WidgetDesign? {
-    val context = LocalContext.current
     card.design?.let { return it }
     val metric = Metrics[card.metricId] ?: return null
     val id = LocalPaletteId.current
-    return remember(card.metricId, card.size, id, context) { Cards.design(metric, card.size, context.getString(metric.shortName), palette(id).lifted()) }
+    val name = stringResource(metric.shortName)
+    return remember(card.metricId, card.size, id, name) { Cards.design(metric, card.size, name, palette(id).lifted()) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -310,7 +311,8 @@ private fun CardView(card: Card, modifier: Modifier, arranging: Boolean, onOpen:
     Box(modifier.fillMaxWidth().aspectRatio(card.size.aspect)) {
         DesignImage(
             design,
-            Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))
+            // Content steps back while arranging, so the corner buttons read clearly.
+            Modifier.fillMaxSize().alpha(if (arranging) 0.5f else 1f).clip(RoundedCornerShape(26.dp))
                 .then(if (arranging) Modifier else Modifier.combinedClickable(onLongClickLabel = arrange, onLongClick = onHold, onClick = onOpen))
                 .semantics {
                     // Dragging has a full equivalent for screen readers and switches.

@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
         val shown = live ?: return
         CompositionLocalProvider(LocalLive provides shown) {
             if (!state.onboarded) {
-                Welcome(model)
+                Readable { Welcome(model) }
                 return@CompositionLocalProvider
             }
             BackHandler(stack.size > 1 || stack.last() != Routes.TODAY) { nav.back() }
@@ -153,12 +153,12 @@ class MainActivity : ComponentActivity() {
         when (route.substringBefore('/')) {
             Routes.TODAY -> Tabs(route, nav) { TodayScreen(model, state, nav) }
             Routes.WIDGETS -> Tabs(route, nav) { StudioScreen(model, nav) }
-            Routes.SETTINGS -> Tabs(route, nav) { SettingsScreen(model, state, nav, onLanguage = ::recreate) }
-            Routes.CONNECT -> ConnectScreen(model, onClose = nav::back, onDone = { nav.open(Routes.TODAY) })
-            Routes.WORKOUTS -> WorkoutsScreen(nav)
-            "workout" -> WorkoutScreen(argument.toLongOrNull(), nav)
-            "metric" -> MetricScreen(argument, model, nav)
-            "template" -> TemplateScreen(argument, model, nav)
+            Routes.SETTINGS -> Tabs(route, nav) { Readable { SettingsScreen(model, state, nav, onLanguage = ::recreate) } }
+            Routes.CONNECT -> Readable { ConnectScreen(model, onClose = nav::back, onDone = { nav.open(Routes.TODAY) }) }
+            Routes.WORKOUTS -> Readable { WorkoutsScreen(nav) }
+            "workout" -> Readable { WorkoutScreen(argument.toLongOrNull(), nav) }
+            "metric" -> Readable { MetricScreen(argument, model, nav) }
+            "template" -> Readable { TemplateScreen(argument, model, nav) }
             "design" -> EditorScreen(EditTarget.Library(argument), null, model, onClose = nav::back)
         }
     }
