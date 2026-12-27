@@ -58,6 +58,7 @@ import io.github.nasyaldnya.gwidgets.design.DesignProblem
 import io.github.nasyaldnya.gwidgets.design.EditorState
 import io.github.nasyaldnya.gwidgets.design.Templates
 import io.github.nasyaldnya.gwidgets.design.WidgetDesign
+import io.github.nasyaldnya.gwidgets.metrics.Metrics
 import io.github.nasyaldnya.gwidgets.render.Glyph
 import io.github.nasyaldnya.gwidgets.widget.Pinning
 import android.appwidget.AppWidgetManager
@@ -153,7 +154,9 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
                 }
             }
             items(installed, key = { "w-${it.first}" }, span = { GridItemSpan(if (it.second.aspect > 1.4f || it.second.grid.rows > 6) 2 else 1) }) { (id, design) ->
-                Tile(design) {
+                // Names one reading in today's language, whichever language it was added in.
+                val metric = design.elements.singleOrNull()?.let { Metrics[it.metric] }
+                Tile(design, metric?.let { stringResource(it.name) } ?: design.name) {
                     context.startActivity(Intent(context, ConfigureActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
                 }
             }
@@ -205,12 +208,12 @@ fun StudioScreen(model: AppModel, nav: Navigator) {
 }
 
 @Composable
-private fun Tile(design: WidgetDesign, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(26.dp)).clickable(onClickLabel = design.name, onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Tile(design: WidgetDesign, name: String = design.name, onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(26.dp)).clickable(onClickLabel = name, onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // A hairline keeps a card visible on a screen of its own material.
         DesignImage(design, Modifier.fillMaxWidth().aspectRatio(design.aspect.coerceIn(0.6f, 4f)).border(1.dp, LocalInk.current.muted.copy(alpha = 0.22f), RoundedCornerShape(26.dp)))
         // A card with several readings already prints its own name.
-        if (!design.showHeader || design.elements.size == 1) Text(design.name, Modifier.padding(horizontal = 10.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = LocalInk.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!design.showHeader || design.elements.size == 1) Text(name, Modifier.padding(horizontal = 10.dp).padding(bottom = 6.dp), style = MaterialTheme.typography.labelLarge, color = LocalInk.current.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -11,11 +11,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
@@ -72,9 +75,12 @@ fun GTheme(paletteId: String, dark: Boolean, content: @Composable () -> Unit) {
         surfaceVariant = ink.raised, onSurfaceVariant = ink.muted, outline = ink.muted, outlineVariant = ink.raised, error = ink.danger,
         secondaryContainer = ink.raised, onSecondaryContainer = ink.foreground,
     )
-    fun style(size: Int, line: Int, weight: Int) = TextStyle(fontFamily = Readex, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
+    // Chinese and Japanese draw many shared characters differently, so text must know its language.
+    val language = LocaleList(LocalConfiguration.current.locales[0].toLanguageTag())
+    fun style(size: Int, line: Int, weight: Int) = TextStyle(fontFamily = Readex, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), localeList = language)
     val type = Typography(
-        displaySmall = style(34, 44, 300), headlineMedium = style(27, 37, 400), headlineSmall = style(22, 32, 500), titleLarge = style(19, 28, 500),
+        // Titles break between phrases, so a Japanese word is not left with one letter on the next line.
+        displaySmall = style(34, 44, 300).copy(lineBreak = LineBreak.Heading), headlineMedium = style(27, 37, 400).copy(lineBreak = LineBreak.Heading), headlineSmall = style(22, 32, 500).copy(lineBreak = LineBreak.Heading), titleLarge = style(19, 28, 500),
         titleMedium = style(16, 24, 500), titleSmall = style(14, 21, 500), bodyLarge = style(16, 26, 400), bodyMedium = style(14, 22, 400),
         bodySmall = style(12, 19, 400), labelLarge = style(14, 20, 500), labelMedium = style(12, 17, 500), labelSmall = style(11, 16, 500),
     )

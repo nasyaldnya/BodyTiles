@@ -462,7 +462,13 @@ class Renderer(private val context: Context) {
                 // When the card title already names the metric, the open base explains the number instead.
                 val base = if (e !== lead) f.shortName(m) else r?.value?.let { v -> r.goal?.takeIf { m.hasGoal && v < it }?.let { g -> f.text(R.string.of_goal, f.plain(g, m.unit)) } ?: f.verdict(m, r) }
                 val p = text(min(labelSize, d * 0.12f), if (e === lead) 400 else 500, if (e === lead) muted else hue)
-                if (base != null) drawText(fit(base, p, d * 0.6f), cx, box.centerY() + d * 0.42f, p, Align.CENTER)
+                if (base != null) {
+                    // The gap between the two ends of the arc. A longer name shrinks before it is cut.
+                    val gap = d * 0.46f
+                    val natural = p.measureText(base)
+                    if (natural > gap) p.textSize *= max(0.7f, gap / natural * 0.99f)
+                    drawText(fit(base, p, gap), cx, box.centerY() + d * 0.42f, p, Align.CENTER)
+                }
             }
         }
 
@@ -1012,6 +1018,8 @@ class Renderer(private val context: Context) {
         fun text(size: Float, weight: Int, color: Int) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = this@Renderer.typeface
             textSize = size
+            // Chinese and Japanese draw many shared characters differently.
+            textLocale = f.locale
             fontVariationSettings = "'wght' $weight"
             fontFeatureSettings = "'tnum'"
             this.color = color

@@ -21,7 +21,7 @@ data class Part(val number: String, val unit: String = "")
 class Formatter(private val context: Context) {
     /** Follows the units chosen in the app or in Garmin Connect. Read each time, because either can change. */
     private val imperial get() = (context.applicationContext as? App)?.settings?.now?.imperial == true
-    private val locale: Locale = context.resources.configuration.locales[0]
+    val locale: Locale = context.resources.configuration.locales[0]
 
     fun name(metric: MetricDefinition) = text(metric.name)
     fun shortName(metric: MetricDefinition) = text(metric.shortName)
@@ -273,7 +273,7 @@ class Formatter(private val context: Context) {
         }
     }
 
-    fun date(date: LocalDate, pattern: String): String = digits(date.format(DateTimeFormatter.ofPattern(pattern, locale)))
+    fun date(date: LocalDate, pattern: String): String = digits(date.format(DateTimeFormatter.ofPattern(if (locale.language in EAST_ASIAN) EAST_ASIAN_DATES[pattern] ?: pattern else pattern, locale)))
     fun time(millis: Long, zone: ZoneId): String = clock(LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), zone))
     fun clock(time: LocalDateTime): String = "%02d:%02d".format(Locale.US, time.hour, time.minute)
     fun weekday(date: LocalDate): String = date(date, "EEEEE")
@@ -302,5 +302,8 @@ fun show(metricId: String?, reading: Reading?, now: Long, today: LocalDate, form
 }
 
 private const val OLD_AFTER = 6 * 60 * 60 * 1000L
+/** Chinese and Japanese write dates from the largest part to the smallest. */
+private val EAST_ASIAN = setOf("zh", "ja")
+private val EAST_ASIAN_DATES = mapOf("d/M" to "M/d", "d MMM" to "M月d日", "d MMMM yyyy" to "yyyy年M月d日", "EEEE d MMMM" to "M月d日 EEEE")
 private const val MILE = 1609.344
 private const val FEET = 3.28084

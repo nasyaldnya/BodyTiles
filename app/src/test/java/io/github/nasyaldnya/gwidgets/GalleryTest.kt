@@ -32,6 +32,8 @@ class GalleryTest {
 
     @Test @Config(qualifiers = "en-ldltr") fun english() = draw("en")
     @Test @Config(qualifiers = "ar-ldrtl") fun arabic() = draw("ar")
+    @Test @Config(qualifiers = "zh-ldltr") fun chinese() = draw("zh")
+    @Test @Config(qualifiers = "ja-ldltr") fun japanese() = draw("ja")
 
     /** Awkward cases: no data, old data, tiny and stretched sizes, and doubled text. */
     @Test @Config(qualifiers = "ar-ldrtl") fun edgeCases() {
@@ -58,6 +60,18 @@ class GalleryTest {
         }
         File("build/gallery").mkdirs()
         File("build/gallery/edges.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The picture at the top of the README. */
+    @Test fun icon() {
+        val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.clipPath(android.graphics.Path().apply { addRoundRect(0f, 0f, 288f, 288f, 66f, 66f, android.graphics.Path.Direction.CW) })
+        val icon = ApplicationProvider.getApplicationContext<Context>().getDrawable(R.mipmap.ic_launcher) as android.graphics.drawable.AdaptiveIconDrawable
+        // A launcher shows the middle two thirds of each layer.
+        for (layer in listOf(icon.background, icon.foreground)) layer.apply { setBounds(-72, -72, 360, 360) }.draw(canvas)
+        File("build/gallery").mkdirs()
+        File("build/gallery/icon.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun draw(language: String) {

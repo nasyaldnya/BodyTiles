@@ -241,7 +241,7 @@ fun SettingsScreen(model: AppModel, state: SettingsState, nav: Navigator, onLang
                 Choices(listOf(AppTheme.SYSTEM to stringResource(R.string.th_system), AppTheme.LIGHT to stringResource(R.string.th_light), AppTheme.DARK to stringResource(R.string.th_dark)), state.theme) { t -> model.settings.update { it.copy(theme = t) } }
             }
             Section(stringResource(R.string.set_language)) {
-                Choices(listOf(null to stringResource(R.string.la_phone), "ar" to "العربية", "en" to "English"), state.language) { language ->
+                Choices(listOf(null to stringResource(R.string.la_phone), "ar" to "العربية", "en" to "English", "zh" to "简体中文", "ja" to "日本語"), state.language) { language ->
                     model.settings.update { it.copy(language = language) }
                     model.redrawWidgets()
                     onLanguage()

@@ -20,10 +20,12 @@ android {
         applicationId = "io.github.nasyaldnya.gwidgets"
         minSdk = 31
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 6
+        versionName = "1.0.0"
     }
-    androidResources { localeFilters += listOf("en", "ar") }
+    // The font and library licences travel inside the app.
+    sourceSets["main"].assets.srcDir(rootProject.file("licenses"))
+    androidResources { localeFilters += listOf("en", "ar", "zh", "ja") }
 
     signingConfigs {
         if (signing.isNotEmpty()) create("release") {

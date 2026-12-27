@@ -1,6 +1,6 @@
 # البناء والمساهمة · Building and contributing
 
-**العربية:** تحتاج JDK 17 أو أحدث وAndroid SDK 36. استخدم بيانات وهمية فقط: لا تضع مفتاحًا أو قراءة حقيقية في كود أو صورة أو بلاغ. لإضافة تصميم ضع ملفه في `designs/`، ويفحصه الاختبار آليًا.
+**العربية:** تحتاج JDK 17 أو أحدث وAndroid SDK 36. لا تستعمل إلا بيانات وهمية: لا تضع مفتاحًا ولا قراءة حقيقية في كود ولا صورة ولا بلاغ. وإن أردت إضافة تصميم فضع ملفه في `designs/` يفحصه الاختبار آليًا.
 
 **English:** You need JDK 17 or later and Android SDK 36. Use made-up data only: never put a real key or reading in code, screenshots or issues.
 
@@ -11,6 +11,7 @@ node --test tools/probe_garmin.test.mjs
 ```
 
 - **Designs:** add the exported file to `designs/`. A test checks it with the same rules as the in-app import. The format is described in `designs/schema.json`.
+- **Translations:** app text lives in `app/src/main/res/values*/`: English is the base, with Arabic (`values-ar`), Simplified Chinese (`values-zh`) and Japanese (`values-ja`). Lint fails when a language misses a string. Corrections from native speakers are welcome.
 - **Gallery:** the unit tests draw every template into `app/build/gallery/`. Look at it after changing `render/Renderer.kt`.
 - **Checking your own account:** put your key alone in a file outside this folder and run `node tools/probe_garmin.mjs <path-to-key-file>`. It prints field names and types, never values.
 - **Signed build:** create `keystore.properties` in the project root with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Git ignores it. Without it the release build is unsigned.

@@ -183,7 +183,7 @@
     <string name="set_replace">Replace key</string>
     <string name="set_disconnect">Disconnect</string>
     <string name="dis_title">Disconnect Garmin?</string>
-    <string name="dis_text">Your key and readings are erased from this phone. Your designs stay.</string>
+    <string name="dis_text">Your key and readings are erased from the app on this phone. Your designs stay. Nothing is deleted from your Garmin account.</string>
     <string name="set_look">Look</string>
     <string name="set_theme">Theme</string>
     <string name="th_system">Phone</string>
@@ -200,9 +200,9 @@
     <string name="set_battery">Widgets updating late?</string>
     <string name="set_battery_text">Phones delay background work to save power. Open battery settings and allow GWidgets to run without restrictions.</string>
     <string name="set_battery_open">App settings</string>
-    <string name="set_erase">Erase everything</string>
-    <string name="er_title">Erase everything?</string>
-    <string name="er_text">Your key, readings, designs and page layout are erased from this phone. This cannot be undone.</string>
+    <string name="set_erase">Erase app data</string>
+    <string name="er_title">Erase the app’s data?</string>
+    <string name="er_text">Your key, readings, designs and page layout are erased from the app on this phone. This cannot be undone. Nothing is deleted from your Garmin account.</string>
     <string name="er_do">Erase</string>
     <string name="set_about">GWidgets %s. An independent project, not affiliated with or endorsed by Garmin.</string>
     <string name="reminder_channel">Key reminders</string>
@@ -230,7 +230,7 @@
     <string name="un_metric">Metric</string>
     <string name="un_imperial">Imperial</string>
     <string name="set_cycle">Menstrual cycle</string>
-    <string name="set_cycle_text">Off until you turn it on. The readings stay on this phone. In a widget, anyone who sees your screen can see them. Turning this off deletes them from the app.</string>
+    <string name="set_cycle_text">Off until you turn it on. The readings stay on this phone. In a widget, anyone who sees your screen can see them. Turning this off deletes them from the app only, not from Garmin.</string>
     <string name="set_cycle_show">Show cycle readings</string>
     <string name="pick_title">What should it show?</string>
     <string name="pick_all">All</string>
