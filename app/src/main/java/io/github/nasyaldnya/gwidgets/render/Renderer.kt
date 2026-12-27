@@ -399,6 +399,8 @@ class Renderer(private val context: Context) {
             val natural = width(size)
             if (natural > room.width()) size *= room.width() / natural
             while (size > 6 * dp && width(size) > room.width()) size *= 0.96f
+            // The unit goes before the number does.
+            if (size < 8.5f * dp && e.showUnit && parts.size == 1) return drawNumber(room, m, value, e.copy(showUnit = false), largest, atBottom, tint)
             if (size < 8.5f * dp) {
                 centered(f.text(R.string.make_bigger), room)
                 return size
